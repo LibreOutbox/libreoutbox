@@ -1,0 +1,5 @@
+plugins {
+    id 'libreoutbox.provider-conventions'
+}
+
+description = 'LibreOutbox console provider: logs a delivery summary instead of sending (local development only).'

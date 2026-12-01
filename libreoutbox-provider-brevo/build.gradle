@@ -1,0 +1,12 @@
+plugins {
+    id 'libreoutbox.provider-conventions'
+}
+
+description = 'LibreOutbox Brevo provider: Brevo transactional email API and webhook feedback.'
+
+dependencies {
+    implementation 'org.springframework:spring-web'
+    implementation 'tools.jackson.core:jackson-databind'
+
+    testImplementation libs.wiremock
+}

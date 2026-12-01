@@ -1,0 +1,11 @@
+plugins {
+    id 'libreoutbox.provider-conventions'
+}
+
+description = 'LibreOutbox SMTP provider: sends through any SMTP server with pooled connections.'
+
+dependencies {
+    implementation libs.spring.boot.starter.mail
+
+    testImplementation libs.greenmail
+}
