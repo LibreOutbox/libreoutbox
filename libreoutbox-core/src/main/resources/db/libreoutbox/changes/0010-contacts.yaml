@@ -1,0 +1,75 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0010-contacts
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: contacts
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_contacts}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_contacts_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: email, type: varchar(320), constraints: {nullable: false}}
+              - column: {name: external_id, type: varchar(255)}
+              - column: {name: attributes, type: clob, constraints: {nullable: false}}
+              - column: {name: subscribed, type: boolean, constraints: {nullable: false}}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: unsubscribed_at, type: timestamp with time zone}
+        # Both databases allow several NULL external ids under a unique constraint.
+        - addUniqueConstraint:
+            tableName: contacts
+            columnNames: workspace_id, email
+            constraintName: uq_contacts_email
+        - addUniqueConstraint:
+            tableName: contacts
+            columnNames: workspace_id, external_id
+            constraintName: uq_contacts_external_id
+        - createIndex:
+            tableName: contacts
+            indexName: ix_contacts_workspace_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+        - createTable:
+            tableName: suppressions
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_suppressions}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_suppressions_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: email, type: varchar(320), constraints: {nullable: false}}
+              # Null while the row only counts soft bounces below the suppression threshold.
+              - column: {name: reason, type: varchar(20)}
+              - column: {name: suppressed_at, type: timestamp with time zone}
+              - column: {name: soft_bounce_count, type: int, constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: suppressions
+            columnNames: workspace_id, email
+            constraintName: uq_suppressions_email
+        - createIndex:
+            tableName: suppressions
+            indexName: ix_suppressions_workspace_suppressed
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: suppressed_at}
+  # Prefix search indexes with the pattern operator class (see changelog.yaml).
+  - changeSet:
+      id: 0010-contacts-postgresql
+      author: libreoutbox
+      dbms: postgresql
+      changes:
+        - createIndex:
+            tableName: contacts
+            indexName: ix_contacts_email_prefix
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: email varchar_pattern_ops, computed: true}
+        - createIndex:
+            tableName: suppressions
+            indexName: ix_suppressions_email_prefix
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: email varchar_pattern_ops, computed: true}
