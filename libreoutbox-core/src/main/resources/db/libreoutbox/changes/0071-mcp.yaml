@@ -1,0 +1,29 @@
+# MCP server: one-time confirmations of sending operations (campaign launches) prepared by one tool call
+# and confirmed by another after the user approved the summary. Tokens are stored as SHA-256 hashes.
+databaseChangeLog:
+  - changeSet:
+      id: 0071-mcp
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: mcp_confirmations
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_mcp_confirmations}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_mcp_confirmations_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: token_hash, type: varchar(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_mcp_confirmations_token}}
+              - column: {name: action, type: varchar(50), constraints: {nullable: false}}
+              - column: {name: target_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: target_updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: credential_id, type: uuid}
+              - column: {name: expected_count, type: bigint, constraints: {nullable: false}}
+              - column: {name: scheduled_at, type: timestamp with time zone}
+              - column: {name: expires_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: used_at, type: timestamp with time zone}
+        - createIndex:
+            tableName: mcp_confirmations
+            indexName: ix_mcp_confirmations_expires
+            columns:
+              - column: {name: expires_at}
