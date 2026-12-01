@@ -1,0 +1,119 @@
+# Self-hosting (production) example: LibreOutbox server, the template renderer (two replicas), the
+# optional dashboard and PostgreSQL. The root compose.yaml is only a local trial with published demo
+# secrets; this file takes every secret from deploy/.env.
+#
+#   1. Copy deploy/.env.example to deploy/.env and fill in the secrets.
+#   2. docker compose -f deploy/compose.yaml --env-file deploy/.env up -d
+#   3. Read the one-time setup code: docker compose -f deploy/compose.yaml logs libreoutbox
+#   4. Open the dashboard and complete the first-run setup with that code.
+#
+# Put a TLS-terminating reverse proxy (Caddy, Traefik, nginx) in front of both services and serve the
+# dashboard and the API from the same site (for example app.example.com and api.example.com), because
+# the session cookie is SameSite=Lax. Forward only /api/*, /mcp and /.well-known/* to LibreOutbox;
+# /internal/* (health, metrics, OpenAPI) stays internal. The renderer has no published port and sits on
+# an internal network without internet access that only LibreOutbox can reach.
+services:
+  libreoutbox:
+    image: ghcr.io/libreoutbox/libreoutbox:${LIBREOUTBOX_VERSION:?set LIBREOUTBOX_VERSION}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      renderer:
+        condition: service_started
+    networks: [default, renderer]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_HOST:-postgres}:5432/libreoutbox
+      SPRING_DATASOURCE_USERNAME: libreoutbox
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      LIBREOUTBOX_ENCRYPTION_KEYS: ${LIBREOUTBOX_ENCRYPTION_KEYS:?set LIBREOUTBOX_ENCRYPTION_KEYS}
+      LIBREOUTBOX_SETUP_CODE: ${LIBREOUTBOX_SETUP_CODE:-}
+      LIBREOUTBOX_NETWORK_ALLOW_PRIVATE_NETWORKS: ${LIBREOUTBOX_NETWORK_ALLOW_PRIVATE_NETWORKS:-false}
+      # All roles on one node; separate API, worker and scheduler nodes scale out.
+      LIBREOUTBOX_ROLES: api,worker,scheduler
+      # ECS JSON logs; set OTEL_EXPORTER_OTLP_ENDPOINT (and _HEADERS) to export traces, metrics and logs.
+      SPRING_PROFILES_ACTIVE: production
+      LIBREOUTBOX_PUBLIC_URL: ${LIBREOUTBOX_PUBLIC_URL:?set LIBREOUTBOX_PUBLIC_URL}
+      # The dashboard's public URL: invitation links (<dashboard>/invitations/accept) and the consent
+      # page of MCP clients (<dashboard>/oauth/consent) point to it; it is also the allowed CORS origin.
+      LIBREOUTBOX_DASHBOARD_URL: ${LIBREOUTBOX_DASHBOARD_URL:?set LIBREOUTBOX_DASHBOARD_URL}
+      LIBREOUTBOX_SECURITY_ALLOWED_ORIGINS: ${LIBREOUTBOX_DASHBOARD_URL:?set LIBREOUTBOX_DASHBOARD_URL}
+      LIBREOUTBOX_SECURITY_COOKIE_DOMAIN: ${LIBREOUTBOX_COOKIE_DOMAIN:-}
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      # Docker DNS answers the service name with every replica; LibreOutbox spreads calls over them,
+      # retries another replica and opens a circuit breaker per replica.
+      LIBREOUTBOX_RENDERER_URL: http://renderer:8090
+      LIBREOUTBOX_RENDERER_TOKEN: ${LIBREOUTBOX_RENDERER_TOKEN:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  # Renders every template in sandboxed, single-use processes (libreoutbox-renderer). Stateless: scale
+  # replicas with CPU; each needs about 1 CPU per 4,000 emails/s.
+  renderer:
+    image: ghcr.io/libreoutbox/libreoutbox-renderer:${LIBREOUTBOX_RENDERER_VERSION:?set LIBREOUTBOX_RENDERER_VERSION}
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          cpus: "2"
+          memory: 1g
+          pids: 256
+    environment:
+      # Match the CPU limit so concurrent batches never oversubscribe the container.
+      LIBREOUTBOX_RENDERER_MAX_CONCURRENCY: "2"
+      LIBREOUTBOX_RENDERER_WARM_PROCESSES: "2"
+      # Optional on this dedicated network; must equal the backend's token when set.
+      LIBREOUTBOX_RENDERER_TOKEN: ${LIBREOUTBOX_RENDERER_TOKEN:-}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    user: "65532:65532"
+    # No `ports:`: nothing is published on the host.
+    networks: [renderer]
+    stop_grace_period: 35s
+
+  dashboard:
+    image: ghcr.io/libreoutbox/libreoutbox-web:${LIBREOUTBOX_WEB_VERSION:?set LIBREOUTBOX_WEB_VERSION}
+    restart: unless-stopped
+    environment:
+      LIBREOUTBOX_API_URL: ${LIBREOUTBOX_PUBLIC_URL}
+    ports:
+      - "127.0.0.1:3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: libreoutbox
+      POSTGRES_USER: libreoutbox
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U libreoutbox"]
+      interval: 5s
+      retries: 10
+
+networks:
+  # The default network carries PostgreSQL and the dashboard.
+  default:
+  renderer:
+    # internal: no route to the outside world, so render containers have no egress at all.
+    internal: true
+
+volumes:
+  postgres-data:
