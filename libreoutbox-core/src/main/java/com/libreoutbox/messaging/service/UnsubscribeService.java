@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 The LibreOutbox Authors
+
+package com.libreoutbox.messaging.service;
+
+import com.libreoutbox.common.directory.WorkspaceDirectory;
+import com.libreoutbox.common.directory.WorkspaceDirectory.WorkspaceInfo;
+import com.libreoutbox.contacts.service.ContactService;
+import com.libreoutbox.messaging.entity.Message;
+import com.libreoutbox.messaging.model.CounterMetric;
+import com.libreoutbox.messaging.model.EventSource;
+import com.libreoutbox.messaging.model.MessageEventType;
+import com.libreoutbox.messaging.repository.MessageEventRepository;
+import com.libreoutbox.messaging.repository.MessageRepository;
+import java.time.Clock;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Unsubscribes the recipient of a message identified by its unsubscribe token (the public {@code
+ * /u/**} endpoints and RFC 8058 one-click requests). Only the sending workspace's name is revealed,
+ * which the recipient already knows from the email.
+ */
+@Service
+@RequiredArgsConstructor
+public class UnsubscribeService {
+    private final MessageRepository messages;
+    private final MessageEventRepository events;
+    private final MessageEventRecorder recorder;
+    private final EmailSystemEvents systemEvents;
+    private final ContactService contacts;
+    private final WorkspaceDirectory workspaces;
+    private final MessageCounters counters;
+    private final Clock clock;
+
+    /**
+     * The name of the workspace that sent the message with the token, for the confirmation page.
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> senderName(String token) {
+        return find(token, false).map(this::workspaceName);
+    }
+
+    /**
+     * Withdraws the marketing consent of the message's contact; repeated calls change nothing.
+     * Records an {@code UNSUBSCRIBED} message event and {@code email.unsubscribed} once per
+     * message; {@code contact.unsubscribed} follows from the contact change.
+     *
+     * @return the sending workspace's name, or empty for an unknown token
+     */
+    @Transactional
+    public Optional<String> unsubscribe(String token) {
+        Optional<Message> message = find(token, true);
+        message.ifPresent(found -> unsubscribe(found, EventSource.LIBREOUTBOX));
+
+        return message.map(this::workspaceName);
+    }
+
+    /**
+     * Unsubscribes the contact of a locked message (link, one-click or provider feedback); the
+     * message event and {@code email.unsubscribed} are recorded once per message.
+     *
+     * @param source who observed the unsubscribe
+     */
+    public void unsubscribe(Message message, EventSource source) {
+        if (message.getContactId() != null
+                && contacts.find(message.getWorkspaceId(), message.getContactId()).isPresent()) {
+            contacts.unsubscribe(message.getWorkspaceId(), message.getContactId());
+        }
+
+        if (!events.existsByMessageIdAndType(message.getId(), MessageEventType.UNSUBSCRIBED)) {
+            recorder.record(message, MessageEventType.UNSUBSCRIBED, clock.instant(), source);
+            systemEvents.record(EmailSystemEvents.UNSUBSCRIBED, message);
+            counters.count(
+                    message.getWorkspaceId(), message.getCampaignId(), CounterMetric.UNSUBSCRIBED);
+        }
+    }
+
+    private String workspaceName(Message message) {
+        return workspaces.find(message.getWorkspaceId()).map(WorkspaceInfo::name).orElse("");
+    }
+
+    private Optional<Message> find(String token, boolean lock) {
+        if (!MessageTokens.isWellFormed(token)) {
+            return Optional.empty();
+        }
+
+        String hash = MessageTokens.hash(token);
+
+        return lock
+                ? messages.findLockedByUnsubscribeTokenHash(hash)
+                : messages.findByUnsubscribeTokenHash(hash);
+    }
+}
