@@ -1,0 +1,50 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0012-events
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: events
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_events}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_events_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              # Client idempotency key; generated when the client sends none.
+              - column: {name: event_id, type: varchar(200), constraints: {nullable: false}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: contact_id, type: uuid}
+              - column: {name: correlation_key, type: varchar(200)}
+              - column: {name: data, type: clob, constraints: {nullable: false}}
+              - column: {name: occurred_at, type: timestamp with time zone, constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: events
+            columnNames: workspace_id, event_id
+            constraintName: uq_events_event_id
+        - createIndex:
+            tableName: events
+            indexName: ix_events_workspace_occurred
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: occurred_at}
+        - createIndex:
+            tableName: events
+            indexName: ix_events_contact
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: contact_id}
+              - column: {name: occurred_at}
+        - createIndex:
+            tableName: events
+            indexName: ix_events_name
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: name}
+              - column: {name: occurred_at}
+        - createIndex:
+            tableName: events
+            indexName: ix_events_correlation
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: correlation_key}
