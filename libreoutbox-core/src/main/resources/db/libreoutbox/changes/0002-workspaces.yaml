@@ -1,0 +1,77 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0002-workspaces
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: workspaces
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_workspaces}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: slug, type: varchar(120), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_workspaces_slug}}
+              - column: {name: timezone, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: billing_ref, type: varchar(100)}
+              - column: {name: created_by, type: uuid, constraints: {nullable: false}}
+              - column: {name: deleted_at, type: timestamp with time zone}
+              # Whether opens and clicks are tracked by default, per category of email. Transactional
+              # clicks are off so one-time links such as password resets are never rewritten.
+              - column: {name: track_marketing_opens, type: boolean, defaultValueBoolean: true, constraints: {nullable: false}}
+              - column: {name: track_marketing_clicks, type: boolean, defaultValueBoolean: true, constraints: {nullable: false}}
+              - column: {name: track_transactional_opens, type: boolean, defaultValueBoolean: true, constraints: {nullable: false}}
+              - column: {name: track_transactional_clicks, type: boolean, defaultValueBoolean: false, constraints: {nullable: false}}
+              # Email link URL templates ({token}, and {index} for clicks); null means the default
+              # link below libreoutbox.public-url. Validated by EmailLinkTemplateValidator.
+              - column: {name: link_one_click_unsubscribe_url, type: varchar(500)}
+              - column: {name: link_unsubscribe_url, type: varchar(500)}
+              - column: {name: link_open_tracking_url, type: varchar(500)}
+              - column: {name: link_click_tracking_url, type: varchar(500)}
+              - column: {name: link_provider_feedback_url, type: varchar(500)}
+        - createTable:
+            tableName: memberships
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_memberships}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_memberships_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: user_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_memberships_user, referencedTableName: users, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: role, type: varchar(20), constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: memberships
+            columnNames: workspace_id, user_id
+            constraintName: uq_memberships_member
+        - createIndex:
+            tableName: memberships
+            indexName: ix_memberships_user
+            columns:
+              - column: {name: user_id}
+        - createIndex:
+            tableName: memberships
+            indexName: ix_memberships_workspace_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+        - createTable:
+            tableName: invitations
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_invitations}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_invitations_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: email, type: varchar(320), constraints: {nullable: false}}
+              - column: {name: role, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: token_hash, type: varchar(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_invitations_token}}
+              - column: {name: invited_by, type: uuid, constraints: {nullable: false}}
+              - column: {name: expires_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: accepted_at, type: timestamp with time zone}
+              - column: {name: revoked_at, type: timestamp with time zone}
+        - createIndex:
+            tableName: invitations
+            indexName: ix_invitations_workspace_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
