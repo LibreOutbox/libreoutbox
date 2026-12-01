@@ -1,0 +1,160 @@
+# Embedded OAuth 2.1 authorization server for MCP clients: known clients (identified by client ID
+# metadata documents), pending authorization requests and their one-time codes, grants (one client
+# acting for one user), the workspaces each grant may use, rotating refresh tokens and opaque access
+# tokens. Codes, refresh tokens, access tokens and request handles are random values stored as
+# SHA-256 hashes: only LibreOutbox verifies its tokens, so no signing keys or public-key cryptography
+# are involved. Access tokens cascade with their grant and are cleaned up through their expires_at
+# index; every MCP request reads one row by its unique hash.
+# - oauth_clients is indexed by created_at for the cleanup of clients that never obtained a grant.
+# - An authorization request stores the workspaces the user chose as a list (granted_workspace_ids);
+#   the grant keeps them in oauth_grant_workspaces, keyed by (grant_id, workspace_id), cascading with
+#   both the grant and the workspace, and indexed by workspace for the administrators' listings.
+databaseChangeLog:
+  - changeSet:
+      id: 0070-oauth
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: oauth_clients
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_oauth_clients}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: client_id, type: varchar(1000), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_oauth_clients_client_id}}
+              - column: {name: client_name, type: varchar(200), constraints: {nullable: false}}
+              - column: {name: client_uri, type: varchar(1000)}
+              - column: {name: logo_uri, type: varchar(1000)}
+              - column: {name: redirect_uris, type: varchar(10000), constraints: {nullable: false}}
+              - column: {name: software_id, type: varchar(200)}
+              - column: {name: software_version, type: varchar(100)}
+              - column: {name: metadata_fetched_at, type: timestamp with time zone}
+              - column: {name: last_used_at, type: timestamp with time zone}
+        - createIndex:
+            tableName: oauth_clients
+            indexName: ix_oauth_clients_created
+            columns:
+              - column: {name: created_at}
+        - createTable:
+            tableName: oauth_authorization_requests
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_oauth_authorization_requests}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: handle_hash, type: varchar(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_oauth_authorization_requests_handle}}
+              - column: {name: client_identifier, type: varchar(1000), constraints: {nullable: false}}
+              - column: {name: redirect_uri, type: varchar(1000), constraints: {nullable: false}}
+              - column: {name: state, type: varchar(1000)}
+              - column: {name: code_challenge, type: varchar(128), constraints: {nullable: false}}
+              - column: {name: requested_scopes, type: varchar(2000), constraints: {nullable: false}}
+              - column: {name: resource, type: varchar(1000), constraints: {nullable: false}}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: expires_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: user_id, type: uuid, constraints: {foreignKeyName: fk_oauth_requests_user, referencedTableName: users, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: granted_scopes, type: varchar(2000)}
+              - column: {name: code_hash, type: varchar(64), constraints: {unique: true, uniqueConstraintName: uq_oauth_authorization_requests_code}}
+              - column: {name: grant_id, type: uuid}
+              - column: {name: granted_workspace_ids, type: varchar(4000)}
+        - createIndex:
+            tableName: oauth_authorization_requests
+            indexName: ix_oauth_authorization_requests_expires
+            columns:
+              - column: {name: expires_at}
+        - createTable:
+            tableName: oauth_grants
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_oauth_grants}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: client_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_oauth_grants_client, referencedTableName: oauth_clients, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: user_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_oauth_grants_user, referencedTableName: users, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: scopes, type: varchar(2000), constraints: {nullable: false}}
+              - column: {name: resource, type: varchar(1000), constraints: {nullable: false}}
+              - column: {name: expires_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: last_used_at, type: timestamp with time zone}
+              - column: {name: revoked_at, type: timestamp with time zone}
+              - column: {name: revoked_reason, type: varchar(30)}
+        - createIndex:
+            tableName: oauth_grants
+            indexName: ix_oauth_grants_user
+            columns:
+              - column: {name: user_id}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: oauth_grants
+            indexName: ix_oauth_grants_client
+            columns:
+              - column: {name: client_id}
+        - createIndex:
+            tableName: oauth_grants
+            indexName: ix_oauth_grants_expires
+            columns:
+              - column: {name: expires_at}
+        - createIndex:
+            tableName: oauth_grants
+            indexName: ix_oauth_grants_user_client
+            columns:
+              - column: {name: user_id}
+              - column: {name: client_id}
+        - createTable:
+            tableName: oauth_grant_workspaces
+            columns:
+              - column: {name: grant_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_oauth_grant_workspaces_grant, referencedTableName: oauth_grants, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_oauth_grant_workspaces_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+        - addPrimaryKey:
+            tableName: oauth_grant_workspaces
+            columnNames: grant_id, workspace_id
+            constraintName: pk_oauth_grant_workspaces
+        - createIndex:
+            tableName: oauth_grant_workspaces
+            indexName: ix_oauth_grant_workspaces_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: grant_id}
+        - createTable:
+            tableName: oauth_refresh_tokens
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_oauth_refresh_tokens}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: grant_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_oauth_refresh_tokens_grant, referencedTableName: oauth_grants, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: token_hash, type: varchar(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_oauth_refresh_tokens_hash}}
+              - column: {name: scopes, type: varchar(2000), constraints: {nullable: false}}
+              - column: {name: expires_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: used_at, type: timestamp with time zone}
+        - createIndex:
+            tableName: oauth_refresh_tokens
+            indexName: ix_oauth_refresh_tokens_grant
+            columns:
+              - column: {name: grant_id}
+        - createIndex:
+            tableName: oauth_refresh_tokens
+            indexName: ix_oauth_refresh_tokens_expires
+            columns:
+              - column: {name: expires_at}
+        - createTable:
+            tableName: oauth_access_tokens
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_oauth_access_tokens}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: grant_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_oauth_access_tokens_grant, referencedTableName: oauth_grants, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: token_hash, type: varchar(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_oauth_access_tokens_hash}}
+              - column: {name: resource, type: varchar(1000), constraints: {nullable: false}}
+              - column: {name: scopes, type: varchar(2000), constraints: {nullable: false}}
+              - column: {name: expires_at, type: timestamp with time zone, constraints: {nullable: false}}
+        - createIndex:
+            tableName: oauth_access_tokens
+            indexName: ix_oauth_access_tokens_grant
+            columns:
+              - column: {name: grant_id}
+        - createIndex:
+            tableName: oauth_access_tokens
+            indexName: ix_oauth_access_tokens_expires
+            columns:
+              - column: {name: expires_at}
