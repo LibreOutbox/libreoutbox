@@ -1,0 +1,124 @@
+# Delivery queue, per-provider lanes, precomputed counters and provider feedback.
+# - delivery_queue holds one row per message that still has to be sent (deleted when the message is
+#   final). available_at is when the row may be claimed: the due time, or the lease end while a worker
+#   holds it, so an expired lease returns the row without a separate recovery query.
+# - delivery_lanes has one row per provider with pending work: workers lock lanes with SKIP LOCKED in
+#   next_due_at order (round robin across providers and therefore workspaces) and keep the provider's
+#   token bucket (rate limit shared by every node) on the same row.
+# - The counter tables replace COUNT queries over messages and events for statistics and campaign
+#   reports; they are updated by increments, once per key and transaction.
+# - provider_feedback_events is append-only and idempotent on (provider_id, provider_event_id);
+#   feedback_inbox holds the events that still have to be applied, like the delivery queue.
+databaseChangeLog:
+  - changeSet:
+      id: 0031-delivery-queue
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: delivery_queue
+            columns:
+              - column: {name: message_id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_delivery_queue, foreignKeyName: fk_delivery_queue_message, referencedTableName: messages, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false}}
+              # The provider (no foreign key: deleting a provider fails its messages).
+              - column: {name: lane_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: template_revision_id, type: uuid}
+              - column: {name: priority, type: int, constraints: {nullable: false}}
+              - column: {name: available_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: attempts, type: int, constraints: {nullable: false}}
+              - column: {name: claim_token, type: uuid}
+        - createIndex:
+            tableName: delivery_queue
+            indexName: ix_delivery_queue_claim
+            columns:
+              - column: {name: lane_id}
+              - column: {name: priority}
+              - column: {name: available_at}
+        - createIndex:
+            tableName: delivery_queue
+            indexName: ix_delivery_queue_available
+            columns:
+              - column: {name: available_at}
+        - createTable:
+            tableName: delivery_lanes
+            columns:
+              - column: {name: provider_id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_delivery_lanes}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false}}
+              # Null: idle (no pending work); enqueueing wakes the lane.
+              - column: {name: next_due_at, type: timestamp with time zone}
+              - column: {name: empty_since, type: timestamp with time zone}
+              - column: {name: tokens, type: double, constraints: {nullable: false}}
+              - column: {name: refilled_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: rate_per_second, type: int, constraints: {nullable: false}}
+        - createIndex:
+            tableName: delivery_lanes
+            indexName: ix_delivery_lanes_due
+            columns:
+              - column: {name: next_due_at}
+        - createTable:
+            tableName: message_daily_counters
+            columns:
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, primaryKey: true, primaryKeyName: pk_message_daily_counters, foreignKeyName: fk_message_daily_counters_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: stat_date, type: date, constraints: {nullable: false, primaryKey: true, primaryKeyName: pk_message_daily_counters}}
+              - column: {name: sent, type: bigint, constraints: {nullable: false}}
+              - column: {name: delivered, type: bigint, constraints: {nullable: false}}
+              - column: {name: opened, type: bigint, constraints: {nullable: false}}
+              - column: {name: clicked, type: bigint, constraints: {nullable: false}}
+              - column: {name: bounced, type: bigint, constraints: {nullable: false}}
+              - column: {name: failed, type: bigint, constraints: {nullable: false}}
+              - column: {name: complained, type: bigint, constraints: {nullable: false}}
+              - column: {name: unsubscribed, type: bigint, constraints: {nullable: false}}
+        - createTable:
+            tableName: campaign_message_counters
+            columns:
+              - column: {name: campaign_id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_campaign_message_counters}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_campaign_message_counters_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: accepted, type: bigint, constraints: {nullable: false}}
+              - column: {name: sent, type: bigint, constraints: {nullable: false}}
+              - column: {name: failed, type: bigint, constraints: {nullable: false}}
+              - column: {name: suppressed, type: bigint, constraints: {nullable: false}}
+              - column: {name: cancelled, type: bigint, constraints: {nullable: false}}
+              - column: {name: delivered, type: bigint, constraints: {nullable: false}}
+              - column: {name: opened, type: bigint, constraints: {nullable: false}}
+              - column: {name: human_opened, type: bigint, constraints: {nullable: false}}
+              - column: {name: clicked, type: bigint, constraints: {nullable: false}}
+              - column: {name: bounced, type: bigint, constraints: {nullable: false}}
+              - column: {name: complained, type: bigint, constraints: {nullable: false}}
+              - column: {name: unsubscribed, type: bigint, constraints: {nullable: false}}
+        - createTable:
+            tableName: provider_feedback_events
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_provider_feedback_events}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_provider_feedback_events_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: provider_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: provider_event_id, type: varchar(128), constraints: {nullable: false}}
+              - column: {name: event_type, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: bounce_type, type: varchar(10)}
+              - column: {name: provider_message_id, type: varchar(1000)}
+              - column: {name: message_ref, type: uuid}
+              - column: {name: occurred_at, type: timestamp with time zone}
+              - column: {name: received_at, type: timestamp with time zone, constraints: {nullable: false}}
+              # Clicked link without query string and fragment.
+              - column: {name: url, type: varchar(2048)}
+              - column: {name: automated, type: boolean, constraints: {nullable: false}}
+              - column: {name: provider_event, type: varchar(50)}
+        - addUniqueConstraint:
+            tableName: provider_feedback_events
+            columnNames: provider_id, provider_event_id
+            constraintName: uq_provider_feedback_events_event
+        - createIndex:
+            tableName: provider_feedback_events
+            indexName: ix_provider_feedback_events_received
+            columns:
+              - column: {name: received_at}
+        - createTable:
+            tableName: feedback_inbox
+            columns:
+              - column: {name: event_id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_feedback_inbox, foreignKeyName: fk_feedback_inbox_event, referencedTableName: provider_feedback_events, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: available_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: attempts, type: int, constraints: {nullable: false}}
+        - createIndex:
+            tableName: feedback_inbox
+            indexName: ix_feedback_inbox_available
+            columns:
+              - column: {name: available_at}

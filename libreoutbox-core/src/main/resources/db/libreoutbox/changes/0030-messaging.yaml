@@ -1,0 +1,212 @@
+# Outbound messages, their delivery attempts and lifecycle events (sent, opened, clicked, ...).
+# - Messages store what to render (template revision, render_data) and are rendered by the delivery
+#   worker in batches; bodies are never stored. The tracked links and render data are kept only until
+#   the content retention clears them; statistics (events, attempts, counters) are never deleted.
+# - Pending work lives in the narrow delivery_queue table, so claims never touch (or index) the wide
+#   messages rows: the queue stays small (only pending messages), acts as a portable partial index
+#   (H2 has no partial indexes and Liquibase YAML cannot declare them) and its updates do not bloat
+#   messages. A message row is written at acceptance and once more when it reaches a final state.
+# - Unsubscribe and tracking tokens are stored as SHA-256 hashes only; the hashes are unique so the
+#   public endpoints find a message by token without knowing its workspace.
+# - template_id, template_revision_id, provider_id, campaign_id and contact_id have no foreign
+#   keys: the referenced rows may be deleted (or erased) while the message and its statistics stay.
+# - open_tracking and click_tracking record how the message's opens and clicks are tracked (NONE,
+#   LIBREOUTBOX or PROVIDER), decided when it is accepted; source records where each message event
+#   came from (LIBREOUTBOX or PROVIDER).
+# - The list endpoints page, sort and search messages by the workspace_id-first indexes below.
+databaseChangeLog:
+  - changeSet:
+      id: 0030-messaging
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: messages
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_messages}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_messages_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              # Null after the contact was erased.
+              - column: {name: contact_id, type: uuid}
+              - column: {name: recipient, type: varchar(320)}
+              - column: {name: template_id, type: uuid}
+              - column: {name: template_revision_id, type: uuid}
+              - column: {name: template_key, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: category, type: varchar(20), constraints: {nullable: false}}
+              # Null: the workspace default provider at send time.
+              - column: {name: provider_id, type: uuid}
+              - column: {name: origin, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: origin_ref, type: varchar(200)}
+              - column: {name: campaign_id, type: uuid}
+              - column: {name: idempotency_key, type: varchar(200)}
+              - column: {name: request_hash, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: subject, type: varchar(2000)}
+              # JSON of {data, variables} for rendering; cleared by the content retention.
+              - column: {name: render_data, type: varchar(262144)}
+              - column: {name: links, type: varchar(524288)}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: priority, type: int, constraints: {nullable: false}}
+              - column: {name: attempts, type: int, constraints: {nullable: false}}
+              - column: {name: next_attempt_at, type: timestamp with time zone}
+              - column: {name: provider_message_id, type: varchar(1000)}
+              - column: {name: error_code, type: varchar(100)}
+              - column: {name: sent_at, type: timestamp with time zone}
+              - column: {name: tracking_token_hash, type: varchar(64)}
+              - column: {name: unsubscribe_token_hash, type: varchar(64)}
+              - column: {name: first_opened_at, type: timestamp with time zone}
+              - column: {name: first_clicked_at, type: timestamp with time zone}
+              - column: {name: open_tracking, type: varchar(20), defaultValue: NONE, constraints: {nullable: false}}
+              - column: {name: click_tracking, type: varchar(20), defaultValue: NONE, constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: messages
+            columnNames: workspace_id, idempotency_key
+            constraintName: uq_messages_idempotency_key
+        - addUniqueConstraint:
+            tableName: messages
+            columnNames: tracking_token_hash
+            constraintName: uq_messages_tracking_token
+        - addUniqueConstraint:
+            tableName: messages
+            columnNames: unsubscribe_token_hash
+            constraintName: uq_messages_unsubscribe_token
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_provider_message
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: provider_message_id}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_workspace_status
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: status}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_contact
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: contact_id}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_campaign
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: campaign_id}
+              - column: {name: status}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_retention
+            columns:
+              - column: {name: created_at}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_recipient
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: recipient}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_origin_ref
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: origin_ref}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_template
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: template_key}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_origin
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: origin}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: messages
+            indexName: ix_messages_campaign_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: campaign_id}
+              - column: {name: created_at}
+        - createTable:
+            tableName: delivery_attempts
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_delivery_attempts}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_delivery_attempts_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: message_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_delivery_attempts_message, referencedTableName: messages, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: attempt_number, type: int, constraints: {nullable: false}}
+              - column: {name: outcome, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: error_code, type: varchar(100)}
+        - addUniqueConstraint:
+            tableName: delivery_attempts
+            columnNames: message_id, attempt_number
+            constraintName: uq_delivery_attempts_number
+        - createIndex:
+            tableName: delivery_attempts
+            indexName: ix_delivery_attempts_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: message_id}
+        - createTable:
+            tableName: message_events
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_message_events}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_message_events_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: message_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_message_events_message, referencedTableName: messages, referencedColumnNames: id, deleteCascade: true}}
+              # Null after the contact was erased.
+              - column: {name: contact_id, type: uuid}
+              - column: {name: campaign_id, type: uuid}
+              - column: {name: event_type, type: varchar(20), constraints: {nullable: false}}
+              # Opens fetched by privacy proxies (Apple Mail Privacy Protection, image proxies).
+              - column: {name: automated, type: boolean, constraints: {nullable: false}}
+              # Clicked link without query string and fragment.
+              - column: {name: url, type: varchar(2048)}
+              - column: {name: occurred_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: source, type: varchar(20), defaultValue: LIBREOUTBOX, constraints: {nullable: false}}
+        - createIndex:
+            tableName: message_events
+            indexName: ix_message_events_message
+            columns:
+              - column: {name: message_id}
+              - column: {name: event_type}
+        - createIndex:
+            tableName: message_events
+            indexName: ix_message_events_workspace_type
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: event_type}
+              - column: {name: occurred_at}
+        - createIndex:
+            tableName: message_events
+            indexName: ix_message_events_contact
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: contact_id}
+              - column: {name: occurred_at}
+        - createIndex:
+            tableName: message_events
+            indexName: ix_message_events_campaign
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: campaign_id}
+              - column: {name: event_type}
