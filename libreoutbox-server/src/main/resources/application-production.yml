@@ -1,0 +1,12 @@
+# Production profile (SPRING_PROFILES_ACTIVE=production): structured JSON logs in the Elastic Common
+# Schema on the console, with trace and span ids from the logging context, ready for any log
+# shipper. Export of traces, metrics and logs over OTLP is enabled separately with the standard
+# OpenTelemetry variables (OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_HEADERS).
+# No embedded database in production: start-up fails without SPRING_DATASOURCE_URL.
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+logging:
+  structured:
+    format:
+      console: ecs
