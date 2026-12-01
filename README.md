@@ -1,5 +1,14 @@
 # LibreOutbox
 
+[![CI](https://github.com/LibreOutbox/libreoutbox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LibreOutbox/libreoutbox/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/LibreOutbox/libreoutbox/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/LibreOutbox/libreoutbox/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/LibreOutbox/libreoutbox/badge)](https://scorecard.dev/viewer/?uri=github.com/LibreOutbox/libreoutbox)
+[![Release](https://img.shields.io/github/v/release/LibreOutbox/libreoutbox?sort=semver)](https://github.com/LibreOutbox/libreoutbox/releases)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Java 25](https://img.shields.io/badge/java-25-ED8B00?logo=openjdk&logoColor=white)](#prerequisites)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org)
+[![Discord](https://img.shields.io/badge/chat-Discord-5865F2?logo=discord&logoColor=white)](https://discord.gg/GAKrpYvFgD)
+
 LibreOutbox is provider-agnostic, open-source email infrastructure: one API for transactional email,
 contacts, templates, sequences and campaigns that you host yourself, in front of whichever email
 provider you choose (an SMTP relay or an email service such as Brevo). It runs on PostgreSQL, scales
@@ -29,8 +38,8 @@ are published in the file: never use it in production (see `deploy/compose.yaml`
 ## Prerequisites
 
 - JDK 25 (Temurin recommended). Gradle can also download it through its toolchain support.
-- A checkout of [libreoutbox-renderer](https://github.com/LibreOutbox/libreoutbox-renderer) and its
-  Node.js version, to render templates.
+- The [libreoutbox-renderer](https://github.com/LibreOutbox/libreoutbox-renderer), to render
+  templates: its published image (below), or a checkout with its Node.js version.
 - Docker, only for the PostgreSQL integration tests (Testcontainers).
 
 ## Run locally

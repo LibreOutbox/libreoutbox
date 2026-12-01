@@ -1,0 +1,40 @@
+# Dependency updates wait 7 days after a release (cooldown). Groups take only minor and patch updates;
+# each major update gets its own pull request, so one that is not supported yet does not block the
+# others.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      spring:
+        patterns: ["org.springframework*"]
+        update-types: ["minor", "patch"]
+      test:
+        patterns: ["org.junit*", "org.mockito*", "org.assertj*", "org.testcontainers*", "com.tngtech*"]
+        update-types: ["minor", "patch"]
+    commit-message:
+      prefix: "build"
+      include: scope
+  - package-ecosystem: docker-compose
+    directories: ["/", "/deploy", "/loadtest"]
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"
