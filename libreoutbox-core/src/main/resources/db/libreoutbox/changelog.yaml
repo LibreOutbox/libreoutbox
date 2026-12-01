@@ -1,0 +1,14 @@
+# Master changelog of LibreOutbox core. Change sets live in changes/, one file per feature area, and
+# run in file-name order; never edit a change set that has been released, add a new file instead.
+# Native Liquibase change types only, so every migration runs on H2 and PostgreSQL.
+#
+# List endpoints filter by workspace_id first, so their indexes start with it (or with a campaign id,
+# which belongs to one workspace); sort allow-lists only name indexed columns. Prefix searches
+# (LIKE 'term%') use a b-tree range scan. PostgreSQL only does that for LIKE when the index uses the
+# pattern operator class (or the C collation), so the PostgreSQL-only change sets (dbms: postgresql)
+# add varchar_pattern_ops indexes (computed columns pass the operator class through); H2 (development
+# and tests) serves prefixes from the unique key and email constraints.
+databaseChangeLog:
+  - includeAll:
+      path: changes/
+      relativeToChangelogFile: true

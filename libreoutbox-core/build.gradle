@@ -1,0 +1,61 @@
+plugins {
+    id 'libreoutbox.library-conventions'
+}
+
+description = 'LibreOutbox core: every feature, the extension SPIs and the Spring Boot auto-configuration.'
+
+dependencies {
+    api platform(libs.spring.boot.bom)
+    annotationProcessor platform(libs.spring.boot.bom)
+    testAnnotationProcessor platform(libs.spring.boot.bom)
+
+    api libs.spring.boot.starter.webmvc
+    api libs.spring.boot.starter.data.jpa
+    api libs.spring.boot.starter.security
+    api libs.spring.boot.starter.validation
+    // Core depends only on the provider SPI; provider modules register themselves when present.
+    api project(':libreoutbox-provider-api')
+    implementation libs.spring.boot.starter.actuator
+    implementation libs.spring.boot.starter.liquibase
+    implementation libs.spring.boot.starter.quartz
+    // Sequence runtime: the Flowable process engine (tables in the flowable schema).
+    implementation libs.flowable.process
+    // Observability: Micrometer Tracing with the OpenTelemetry bridge, OTLP export, HTTP logging.
+    implementation libs.spring.boot.starter.opentelemetry
+    implementation platform(libs.opentelemetry.bom.alpha)
+    implementation libs.opentelemetry.logback.appender
+    implementation libs.logbook
+    implementation libs.springdoc.openapi
+    // MCP server (protected by the embedded OAuth 2.1 authorization server, which needs no JOSE:
+    // its access tokens are opaque).
+    implementation platform(libs.spring.ai.bom)
+    implementation libs.spring.ai.starter.mcp.server.webmvc
+    implementation libs.jsoup
+    // Argon2 password hashing in Spring Security delegates to Bouncy Castle.
+    implementation libs.bouncycastle
+
+    compileOnly libs.lombok
+    annotationProcessor libs.lombok
+    annotationProcessor libs.spring.boot.configuration.processor
+
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.starter.webmvc.test
+    testImplementation libs.spring.boot.starter.data.jpa.test
+    testImplementation libs.spring.boot.starter.security.test
+    testImplementation libs.greenmail
+    testImplementation project(':libreoutbox-provider-test-kit')
+    testImplementation project(':libreoutbox-provider-smtp')
+    testImplementation project(':libreoutbox-provider-console')
+    testImplementation project(':libreoutbox-provider-brevo')
+    testImplementation libs.wiremock
+    testCompileOnly libs.lombok
+    testAnnotationProcessor libs.lombok
+    testRuntimeOnly libs.h2
+
+    integrationTestImplementation libs.spring.boot.testcontainers
+    integrationTestImplementation libs.testcontainers.postgresql
+    integrationTestImplementation libs.testcontainers.junit
+    integrationTestRuntimeOnly libs.postgresql
+
+    architectureTestImplementation libs.archunit
+}

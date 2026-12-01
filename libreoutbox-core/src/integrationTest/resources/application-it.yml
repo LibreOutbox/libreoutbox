@@ -1,0 +1,51 @@
+spring:
+  # Every cached test context keeps its own pool and PostgreSQL allows 300 connections: keep pools
+  # small (the production default is 40, sized for a node's API and worker concurrency).
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    enabled: false
+  mvc:
+    problemdetails:
+      enabled: false
+  # Quartz must not run jobs concurrently with test scenarios; tests call the jobs directly.
+  quartz:
+    auto-startup: false
+libreoutbox:
+  public-url: http://localhost:3000
+  encryption:
+    keys: test:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  identity:
+    secure-cookies: false
+    # Fixed code so every test can complete setup; the generated code is covered separately.
+    setup-code: test-setup-code-0001
+  delivery:
+    enabled: false
+  # Test SMTP servers and webhook receivers run on this machine.
+  network:
+    allow-private-networks: true
+  # The real renderer container (TestRenderer); quick retries keep failure tests fast.
+  renderer:
+    url: ${libreoutbox.test.renderer-url}
+    retry-backoff: PT0.05S
+  providers:
+    console:
+      enabled: true
+  sequences:
+    enabled: false
+  # Every test client comes from 127.0.0.1; the limits themselves are covered by unit tests.
+  oauth:
+    rate-limits:
+      token-requests-per-minute: 100000
+      authorization-requests-per-minute: 100000
+  mcp:
+    requests-per-minute: 100000
+logging:
+  level:
+    root: warn
+    org.zalando.logbook: warn
