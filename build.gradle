@@ -1,0 +1,6 @@
+// Root project: aggregates verification across modules. Module conventions live in build-logic.
+tasks.register('verify') {
+    description = 'Runs every quality gate of every module (formatting, static analysis, tests, coverage).'
+    group = 'verification'
+    dependsOn subprojects.findAll { it.name != 'libreoutbox-bom' }.collect { "${it.path}:check" }
+}

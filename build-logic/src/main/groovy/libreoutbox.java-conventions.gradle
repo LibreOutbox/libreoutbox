@@ -1,0 +1,179 @@
+// Shared conventions for every Java module: toolchain, compiler strictness, formatting, static analysis,
+// test source sets (unit, integration, architecture) and the coverage gate.
+plugins {
+    id 'java'
+    id 'checkstyle'
+    id 'jacoco'
+    id 'com.diffplug.spotless'
+    id 'net.ltgt.errorprone'
+}
+
+def catalog = versionCatalogs.named('libs')
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+sourceSets {
+    integrationTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    architectureTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    integrationTestImplementation.extendsFrom testImplementation
+    integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+    integrationTestCompileOnly.extendsFrom testCompileOnly
+    integrationTestAnnotationProcessor.extendsFrom testAnnotationProcessor
+    architectureTestCompileOnly.extendsFrom testCompileOnly
+    architectureTestAnnotationProcessor.extendsFrom testAnnotationProcessor
+    architectureTestImplementation.extendsFrom testImplementation
+    architectureTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+dependencies {
+    errorprone catalog.findLibrary('errorprone-core').get()
+    testRuntimeOnly catalog.findLibrary('junit-platform-launcher').get()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+    // -parameters keeps parameter names for Spring data binding and Jackson records.
+    options.compilerArgs.addAll(['-parameters', '-Xlint:all,-processing,-serial,-try', '-Werror'])
+    options.errorprone {
+        disableWarningsInGeneratedCode = true
+        excludedPaths = '.*/build/generated/.*'
+    }
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    maxHeapSize = '768m'
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+}
+
+// Integration tests run twice: against H2 (fast, embedded) and against PostgreSQL (Testcontainers),
+// selected by the libreoutbox.test.database system property read by the test harness.
+def integrationTestPostgres = tasks.register('integrationTestPostgres', Test) {
+    description = 'Runs integration tests against PostgreSQL (requires Docker).'
+    group = 'verification'
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+    systemProperty 'libreoutbox.test.database', 'postgres'
+    shouldRunAfter tasks.named('test')
+}
+
+def integrationTest = tasks.register('integrationTest', Test) {
+    description = 'Runs integration tests against H2, then (through its dependency) against PostgreSQL.'
+    group = 'verification'
+    testClassesDirs = sourceSets.integrationTest.output.classesDirs
+    classpath = sourceSets.integrationTest.runtimeClasspath
+    systemProperty 'libreoutbox.test.database', 'h2'
+    shouldRunAfter tasks.named('test')
+    finalizedBy integrationTestPostgres
+}
+
+def architectureTest = tasks.register('architectureTest', Test) {
+    description = 'Checks package boundaries, API authorization and naming conventions.'
+    group = 'verification'
+    testClassesDirs = sourceSets.architectureTest.output.classesDirs
+    classpath = sourceSets.architectureTest.runtimeClasspath +
+            sourceSets.test.output + sourceSets.integrationTest.output
+    systemProperty 'architecture.mainClasses', sourceSets.main.output.classesDirs.asPath
+    systemProperty 'architecture.testClasses', files(
+            sourceSets.test.output.classesDirs,
+            sourceSets.integrationTest.output.classesDirs,
+            sourceSets.architectureTest.output.classesDirs
+    ).asPath
+    shouldRunAfter tasks.named('test')
+}
+
+spotless {
+    java {
+        target 'src/*/java/**/*.java'
+        googleJavaFormat(catalog.findVersion('google-java-format').get().requiredVersion).aosp()
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+        licenseHeader('// SPDX-License-Identifier: AGPL-3.0-only\n// Copyright (C) 2026 The LibreOutbox Authors\n\n')
+    }
+    format 'resources', {
+        target 'src/*/resources/**/*.yml', 'src/*/resources/**/*.yaml', 'src/*/resources/**/*.properties'
+        trimTrailingWhitespace()
+        endWithNewline()
+    }
+}
+
+checkstyle {
+    toolVersion = catalog.findVersion('checkstyle').get().requiredVersion
+    configFile = rootProject.file('config/checkstyle/checkstyle.xml')
+    maxWarnings = 0
+}
+
+jacoco {
+    toolVersion = catalog.findVersion('jacoco').get().requiredVersion
+}
+
+// Classes without behaviour worth testing: request/response records, JPA entities, value models,
+// configuration properties and generated code. Everything else counts towards the coverage gate.
+def coverageExclusions = [
+        '**/api/dto/**',
+        '**/entity/**',
+        '**/model/**',
+        '**/*Properties.class',
+        '**/*Application.class',
+        '**/*Event.class',
+]
+
+def coverageExecutionData = files(
+        layout.buildDirectory.file('jacoco/test.exec'),
+        layout.buildDirectory.file('jacoco/integrationTest.exec'),
+        layout.buildDirectory.file('jacoco/integrationTestPostgres.exec')
+)
+
+def coverageClasses = files(sourceSets.main.output.classesDirs).asFileTree.matching {
+    exclude coverageExclusions
+}
+
+tasks.named('jacocoTestReport', JacocoReport) {
+    dependsOn tasks.named('test'), integrationTest, integrationTestPostgres
+    executionData.setFrom(coverageExecutionData.filter { it.exists() })
+    classDirectories.setFrom(coverageClasses)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.named('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+    dependsOn tasks.named('test'), integrationTest, integrationTestPostgres
+    executionData.setFrom(coverageExecutionData.filter { it.exists() })
+    classDirectories.setFrom(coverageClasses)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.80
+            }
+            limit {
+                counter = 'BRANCH'
+                minimum = 0.70
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn integrationTest, integrationTestPostgres, architectureTest, tasks.named('jacocoTestCoverageVerification')
+}

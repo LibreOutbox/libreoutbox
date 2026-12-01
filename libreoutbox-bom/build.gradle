@@ -1,0 +1,42 @@
+// Bill of materials: aligns the versions of every LibreOutbox library module, so a build that embeds
+// the core and picks providers (as a Gradle composite build, or from a local Maven repository)
+// declares the version once:
+//   implementation platform('com.libreoutbox:libreoutbox-bom:<version>')
+//   implementation 'com.libreoutbox:libreoutbox-core'
+//   implementation 'com.libreoutbox:libreoutbox-provider-smtp'
+plugins {
+    id 'java-platform'
+    id 'maven-publish'
+}
+
+description = 'LibreOutbox bill of materials: versions of all library modules.'
+
+dependencies {
+    constraints {
+        api project(':libreoutbox-provider-api')
+        api project(':libreoutbox-provider-test-kit')
+        api project(':libreoutbox-provider-smtp')
+        api project(':libreoutbox-provider-console')
+        api project(':libreoutbox-provider-brevo')
+        api project(':libreoutbox-core')
+    }
+}
+
+publishing {
+    publications {
+        mavenBom(MavenPublication) {
+            from components.javaPlatform
+            pom {
+                name = project.name
+                description = project.description
+                url = 'https://libreoutbox.com'
+                licenses {
+                    license {
+                        name = 'GNU Affero General Public License v3.0 only'
+                        url = 'https://www.gnu.org/licenses/agpl-3.0.txt'
+                    }
+                }
+            }
+        }
+    }
+}

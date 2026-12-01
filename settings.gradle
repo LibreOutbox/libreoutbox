@@ -1,0 +1,31 @@
+pluginManagement {
+    includeBuild 'build-logic'
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+// Resolves (and if missing, downloads) the JDK requested by the Java toolchain, so the build and IDEs
+// that import it (IntelliJ IDEA, Eclipse Buildship) use the same JDK without manual configuration.
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'libreoutbox'
+
+include 'libreoutbox-bom'
+include 'libreoutbox-provider-api'
+include 'libreoutbox-provider-test-kit'
+include 'libreoutbox-provider-smtp'
+include 'libreoutbox-provider-console'
+include 'libreoutbox-provider-brevo'
+include 'libreoutbox-core'
+include 'libreoutbox-server'

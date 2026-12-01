@@ -1,0 +1,25 @@
+// Conventions for email provider modules: a library that implements the provider SPI
+// (libreoutbox-provider-api), registers itself through Spring Boot auto-configuration and proves its
+// behaviour with the shared contract test suite (libreoutbox-provider-test-kit). Providers never depend
+// on libreoutbox-core; the architecture test enforces it.
+plugins {
+    id 'libreoutbox.library-conventions'
+}
+
+def catalog = versionCatalogs.named('libs')
+
+dependencies {
+    api platform(catalog.findLibrary('spring-boot-bom').get())
+    annotationProcessor platform(catalog.findLibrary('spring-boot-bom').get())
+    testAnnotationProcessor platform(catalog.findLibrary('spring-boot-bom').get())
+
+    api project(':libreoutbox-provider-api')
+    implementation catalog.findLibrary('spring-boot-autoconfigure').get()
+    implementation catalog.findLibrary('spring-boot-starter-validation').get()
+    implementation 'org.slf4j:slf4j-api'
+    annotationProcessor catalog.findLibrary('spring-boot-configuration-processor').get()
+
+    testImplementation project(':libreoutbox-provider-test-kit')
+    testImplementation catalog.findLibrary('spring-boot-starter-test').get()
+    architectureTestImplementation catalog.findLibrary('archunit').get()
+}

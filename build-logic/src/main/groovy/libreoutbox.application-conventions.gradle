@@ -1,0 +1,34 @@
+// Conventions for runnable Spring Boot applications: executable jar, SBOM and the OCI image.
+plugins {
+    id 'libreoutbox.java-conventions'
+    id 'org.springframework.boot'
+    id 'org.cyclonedx.bom'
+}
+
+springBoot {
+    buildInfo()
+}
+
+// Paketo buildpack image; the Java version follows the toolchain:
+// ./gradlew bootBuildImage [-PimageName=...] [-Pbuilder=...] [-PrunImage=...] [-PimagePlatform=linux/amd64]
+// The default builder produces a hardened run image without a shell or package manager. It references a
+// fixed run image version, so the latest one is requested for OS security updates on every build; a
+// custom builder keeps its own run image unless -PrunImage is given.
+tasks.named('bootBuildImage') {
+    def customBuilder = providers.gradleProperty('builder')
+    builder = customBuilder.orElse('paketobuildpacks/builder-noble-java-tiny')
+    runImage = providers.gradleProperty('runImage').orElse(providers.provider {
+        customBuilder.isPresent() ? null : 'paketobuildpacks/ubuntu-noble-run-tiny:latest'
+    })
+    imageName = providers.gradleProperty('imageName').orElse("libreoutbox:${project.version}".toString())
+    imagePlatform = providers.gradleProperty('imagePlatform')
+    environment = [
+            'BP_JVM_VERSION'           : '25',
+            'BP_OCI_SOURCE'            : 'https://github.com/LibreOutbox/libreoutbox',
+            'BP_OCI_LICENSES'          : 'AGPL-3.0-only',
+            'BP_OCI_TITLE'             : 'LibreOutbox',
+            'BP_OCI_DESCRIPTION'       : 'Open-source email automation',
+            'BPE_DELIM_JAVA_TOOL_OPTIONS': ' ',
+            'BPE_APPEND_JAVA_TOOL_OPTIONS': '-XX:+ExitOnOutOfMemoryError',
+    ]
+}

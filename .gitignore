@@ -1,0 +1,25 @@
+# Build output
+.gradle/
+build/
+out/
+bin/
+
+# Local runtime data and secrets
+data/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.log
+
+# IDEs and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
+.renderer/
+.claude/settings.local.json
