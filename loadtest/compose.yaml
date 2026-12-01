@@ -1,0 +1,182 @@
+# LibreOutbox load-test stack. Not a production example: secrets are fixed
+# test values, the renderer token is off and nothing is hardened.
+#
+#   ./loadtest/scripts/build.sh                      # boot jar + renderer image
+#   docker compose -f loadtest/compose.yaml up -d    # PostgreSQL, sinks, renderer, API, workers
+#   ./loadtest/scripts/run.sh transactional          # k6 scenario + report
+#
+# Sizes fit a 4-CPU / 5 GB Docker VM shared with other work; scale with environment variables:
+#   WORKER_REPLICAS (1), RENDERER_REPLICAS (2), DB_POOL (40), DELIVERY_CONCURRENCY (8), ...
+name: libreoutbox-loadtest
+
+x-backend: &backend
+  image: eclipse-temurin:25-jdk
+  working_dir: /app
+  volumes:
+    - ${BACKEND_JAR:-../libreoutbox-server/build/libs/libreoutbox-server.jar}:/app/app.jar:ro
+    - ./results:/results
+  # Explicit heap and native limits: with only MaxRAMPercentage the API node exceeded a 900 MB
+  # container limit under load (killed by the kernel, not a Java OutOfMemoryError).
+  entrypoint: ["sh", "-c", "exec java $$JAVA_MEMORY -XX:+ExitOnOutOfMemoryError -jar /app/app.jar"]
+  restart: "no"
+  environment: &backend-env
+    # reWriteBatchedInserts turns Hibernate's JDBC insert batches into multi-row INSERTs.
+    SPRING_DATASOURCE_URL: jdbc:postgresql://${POSTGRES_HOST:-postgres}:5432/libreoutbox?reWriteBatchedInserts=${PG_REWRITE_BATCHED:-true}
+    JAVA_MEMORY: ${JAVA_MEMORY:--Xmx448m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=80m -XX:MaxDirectMemorySize=64m -Xss512k -XX:+UseG1GC -XX:NativeMemoryTracking=summary}
+    # Fewer glibc malloc arenas: native memory otherwise grows with the number of threads.
+    MALLOC_ARENA_MAX: "2"
+    SPRING_DATASOURCE_USERNAME: libreoutbox
+    SPRING_DATASOURCE_PASSWORD: libreoutbox
+    SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: ${DB_POOL:-40}
+    LIBREOUTBOX_SECURITY_MAX_CONCURRENT_REQUESTS: ${API_CONCURRENCY:-16}
+    SPRING_PROFILES_ACTIVE: production
+    # Test-only key and setup code: never reuse them.
+    LIBREOUTBOX_ENCRYPTION_KEYS: loadtest:bG9hZHRlc3Qtb25seS1rZXktMzItYnl0ZXMhISEhISE=
+    LIBREOUTBOX_SETUP_CODE: loadtest-setup-code-0001
+    LIBREOUTBOX_PUBLIC_URL: http://api:8080
+    LIBREOUTBOX_IDENTITY_SECURE_COOKIES: "false"
+    # The SMTP sink and the Brevo stand-in are services on this network.
+    LIBREOUTBOX_NETWORK_ALLOW_PRIVATE_NETWORKS: "true"
+    LIBREOUTBOX_RENDERER_URL: http://renderer:8090
+    LIBREOUTBOX_RENDERER_BATCH_SIZE: ${RENDER_BATCH_SIZE:-500}
+    LIBREOUTBOX_PROVIDERS_BREVO_BASE_URL: http://fake-brevo:8080/v3
+    LIBREOUTBOX_PROVIDERS_BREVO_CONCURRENCY: ${BREVO_CONCURRENCY:-8}
+    LIBREOUTBOX_PROVIDERS_SMTP_MAX_CONNECTIONS_PER_PROVIDER: ${SMTP_SESSIONS:-4}
+    LIBREOUTBOX_DELIVERY_BATCH_SIZE: ${DELIVERY_BATCH_SIZE:-200}
+    LIBREOUTBOX_DELIVERY_CONCURRENCY: ${DELIVERY_CONCURRENCY:-8}
+    LIBREOUTBOX_DELIVERY_POLL_INTERVAL: ${DELIVERY_POLL_INTERVAL:-PT1S}
+    LIBREOUTBOX_SEQUENCES_ENGINE_THREADS: ${FLOWABLE_THREADS:-8}
+    LIBREOUTBOX_SEQUENCES_ENGINE_JOBS_PER_ACQUISITION: ${FLOWABLE_JOBS_PER_ACQUISITION:-64}
+    LIBREOUTBOX_SEQUENCES_ENGINE_TIMERS_PER_ACQUISITION: ${FLOWABLE_TIMERS_PER_ACQUISITION:-64}
+    LIBREOUTBOX_SEQUENCES_ENGINE_QUEUE_CAPACITY: ${FLOWABLE_QUEUE:-256}
+    LIBREOUTBOX_SEQUENCES_ENGINE_ACQUIRE_INTERVAL: ${FLOWABLE_ACQUIRE_INTERVAL:-PT5S}
+    # Request logging (Logbook, TRACE) stays as in production unless switched off here.
+    LOGGING_LEVEL_ORG_ZALANDO_LOGBOOK_LOGBOOK: ${LOGBOOK_LEVEL:-trace}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: libreoutbox
+      POSTGRES_USER: libreoutbox
+      POSTGRES_PASSWORD: libreoutbox
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    volumes:
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - pg-data:/var/lib/postgresql
+    shm_size: 512m
+    deploy:
+      resources:
+        limits:
+          memory: ${PG_MEMORY:-768m}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U libreoutbox"]
+      interval: 2s
+      retries: 30
+
+  # Accepts and discards SMTP mail as fast as possible.
+  smtp-sink:
+    image: eclipse-temurin:25-jdk
+    working_dir: /sinks
+    command: ["java", "-Xmx128m", "-XX:+UseSerialGC", "SmtpSink.java"]
+    environment:
+      # Keep open/click tracking URLs for the tracking scenario (GET http://smtp-sink:8025/tracking).
+      CAPTURE_TRACKING: ${CAPTURE_TRACKING:-true}
+    volumes:
+      - ./sinks:/sinks:ro
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  # Stand-in for Brevo's transactional API (POST /v3/smtp/email).
+  fake-brevo:
+    image: eclipse-temurin:25-jdk
+    working_dir: /sinks
+    command: ["java", "-Xmx96m", "-XX:+UseSerialGC", "FakeBrevo.java"]
+    environment:
+      LATENCY_MS: ${BREVO_LATENCY_MS:-20}
+    volumes:
+      - ./sinks:/sinks:ro
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+
+  renderer:
+    image: ${RENDERER_IMAGE:-libreoutbox-renderer:loadtest}
+    environment:
+      LIBREOUTBOX_RENDERER_MAX_CONCURRENCY: ${RENDERER_CONCURRENCY:-2}
+      LIBREOUTBOX_RENDERER_WARM_PROCESSES: ${RENDERER_CONCURRENCY:-2}
+      LIBREOUTBOX_RENDERER_PROCESS_MEMORY_MB: "128"
+      LIBREOUTBOX_RENDERER_LOG_LEVEL: warn
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      replicas: ${RENDERER_REPLICAS:-2}
+      resources:
+        limits:
+          cpus: ${RENDERER_CPUS:-2}
+          memory: 384m
+
+  # API and scheduler node: accepts HTTP traffic (k6) and runs Quartz; starts first because the first
+  # start creates the Flowable schema.
+  api:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      LIBREOUTBOX_ROLES: ${API_ROLES:-api,scheduler}
+      # Optional profiling, e.g. -XX:StartFlightRecording=delay=30s,duration=60s,settings=profile,filename=/results/api.jfr
+      JAVA_TOOL_OPTIONS: ${API_JAVA_OPTS:-}
+    ports:
+      - "127.0.0.1:${API_PORT:-38917}:8080"
+    deploy:
+      resources:
+        limits:
+          memory: ${API_MEMORY:-1g}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      renderer:
+        condition: service_started
+    healthcheck:
+      # The JDK image has no curl: a raw HTTP request over bash's /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/8080 && printf 'GET /internal/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 3s
+      retries: 60
+      start_period: 20s
+
+  # Worker nodes: delivery, feedback and sequence (Flowable job executor) consumers.
+  worker:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      LIBREOUTBOX_ROLES: worker
+      JAVA_TOOL_OPTIONS: ${WORKER_JAVA_OPTS:-}
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
+      resources:
+        limits:
+          memory: ${WORKER_MEMORY:-1g}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:1.8.3
+    profiles: [tools]
+    working_dir: /scripts
+    environment:
+      BASE_URL: http://api:8080
+    volumes:
+      - ./k6:/scripts:ro
+      - ./results:/results
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+volumes:
+  pg-data:
