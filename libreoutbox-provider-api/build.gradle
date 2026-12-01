@@ -1,0 +1,12 @@
+plugins {
+    id 'libreoutbox.library-conventions'
+}
+
+description = 'LibreOutbox provider SPI: the contract between LibreOutbox and email provider modules.'
+
+// The SPI is plain Java so a provider only pulls in what it needs; nothing here depends on Spring.
+dependencies {
+    testImplementation platform(libs.spring.boot.bom)
+    testImplementation libs.spring.boot.starter.test
+    architectureTestImplementation libs.archunit
+}
