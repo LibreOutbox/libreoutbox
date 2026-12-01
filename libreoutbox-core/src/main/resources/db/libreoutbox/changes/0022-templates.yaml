@@ -1,0 +1,101 @@
+# Email templates: an editable draft per template and immutable published revisions. The draft hash
+# and the published hash tell whether the draft differs from the published revision without reading
+# the bodies.
+# - published_revision_id has no foreign key to avoid a cycle between the two tables.
+# - Drafts and revisions remember what the renderer reported on validation: the data paths the
+#   template reads (variables) and the partials it uses, as JSON arrays.
+# - template_preview_contexts holds the preview context of a template, shared by the workspace's
+#   editors: the contact whose attributes fill a preview (no foreign key: an erased contact simply
+#   stops resolving) and sample data (JSON, at most 64 KB, validated by JsonLimits). One row per
+#   template, removed with the template.
+databaseChangeLog:
+  - changeSet:
+      id: 0022-templates
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: templates
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_templates}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_templates_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: template_key, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: category, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: draft_subject, type: varchar(1024), constraints: {nullable: false}}
+              - column: {name: draft_preheader, type: varchar(1024)}
+              - column: {name: draft_html, type: varchar(524288), constraints: {nullable: false}}
+              - column: {name: draft_text, type: varchar(262144)}
+              - column: {name: draft_hash, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: published_revision_id, type: uuid}
+              - column: {name: published_revision_number, type: int}
+              - column: {name: published_hash, type: varchar(64)}
+              - column: {name: draft_variables, type: varchar(262144)}
+              - column: {name: draft_partials, type: varchar(16384)}
+        - addUniqueConstraint:
+            tableName: templates
+            columnNames: workspace_id, template_key
+            constraintName: uq_templates_key
+        - createIndex:
+            tableName: templates
+            indexName: ix_templates_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+        - createTable:
+            tableName: template_revisions
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_template_revisions}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_revisions_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: template_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_revisions_template, referencedTableName: templates, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: revision_number, type: int, constraints: {nullable: false}}
+              - column: {name: category, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: subject, type: varchar(1024), constraints: {nullable: false}}
+              - column: {name: preheader, type: varchar(1024)}
+              - column: {name: html_body, type: varchar(524288), constraints: {nullable: false}}
+              - column: {name: text_body, type: varchar(262144)}
+              - column: {name: content_hash, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: published_by, type: uuid}
+              - column: {name: variables, type: varchar(262144)}
+              - column: {name: partials, type: varchar(16384)}
+        - addUniqueConstraint:
+            tableName: template_revisions
+            columnNames: template_id, revision_number
+            constraintName: uq_template_revisions_number
+        - createIndex:
+            tableName: template_revisions
+            indexName: ix_template_revisions_workspace
+            columns:
+              - column: {name: workspace_id}
+        - createTable:
+            tableName: template_preview_contexts
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_template_preview_contexts}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_preview_contexts_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: template_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_preview_contexts_template, referencedTableName: templates, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: contact_id, type: uuid}
+              - column: {name: sample_data, type: varchar(65536), constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: template_preview_contexts
+            columnNames: workspace_id, template_id
+            constraintName: uq_template_preview_contexts_template
+  # Prefix search indexes with the pattern operator class (see changelog.yaml).
+  - changeSet:
+      id: 0022-templates-postgresql
+      author: libreoutbox
+      dbms: postgresql
+      changes:
+        - createIndex:
+            tableName: templates
+            indexName: ix_templates_key_prefix
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: template_key varchar_pattern_ops, computed: true}

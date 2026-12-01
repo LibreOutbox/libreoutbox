@@ -1,0 +1,94 @@
+# Partials and layouts of the Handlebars templates rendered by the renderer service.
+# - template_partials are the workspace's partials and layouts, addressed by partial_key ({{> footer}},
+#   like templates.template_key) and shown by name. Every content change appends an immutable
+#   template_partial_revisions row, which records the key it was created with. Deleting a partial keeps
+#   its revisions (partial_id becomes null), because published template revisions render with them.
+# - template_revision_partials pins, per published template revision, the partial revisions it was
+#   validated and published with, so a published revision always renders the same way.
+# - partial_references lists the partials a template draft or a partial uses directly (indexed by
+#   name), to refuse deleting a partial that is in use without scanning template bodies.
+databaseChangeLog:
+  - changeSet:
+      id: 0023-template-partials
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: template_partials
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_template_partials}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_partials_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: partial_key, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: description, type: varchar(500)}
+              - column: {name: content, type: varchar(262144), constraints: {nullable: false}}
+              - column: {name: content_hash, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: current_revision_id, type: uuid}
+              - column: {name: current_revision_number, type: int, constraints: {nullable: false}}
+              - column: {name: variables, type: varchar(262144)}
+              - column: {name: referenced_partials, type: varchar(16384)}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: template_partials
+            columnNames: workspace_id, partial_key
+            constraintName: uq_template_partials_key
+        - createTable:
+            tableName: template_partial_revisions
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_template_partial_revisions}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_partial_revisions_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: partial_id, type: uuid}
+              - column: {name: partial_key, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: revision_number, type: int, constraints: {nullable: false}}
+              - column: {name: content, type: varchar(262144), constraints: {nullable: false}}
+              - column: {name: content_hash, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: created_by, type: uuid}
+        - addForeignKeyConstraint:
+            baseTableName: template_partial_revisions
+            baseColumnNames: partial_id
+            constraintName: fk_template_partial_revisions_partial
+            referencedTableName: template_partials
+            referencedColumnNames: id
+            onDelete: SET NULL
+        - createIndex:
+            tableName: template_partial_revisions
+            indexName: ix_template_partial_revisions_partial
+            columns:
+              - column: {name: partial_id}
+              - column: {name: revision_number}
+        - createTable:
+            tableName: template_revision_partials
+            columns:
+              - column: {name: template_revision_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_revision_partials_revision, referencedTableName: template_revisions, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: partial_revision_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_template_revision_partials_partial, referencedTableName: template_partial_revisions, referencedColumnNames: id}}
+        - addPrimaryKey:
+            tableName: template_revision_partials
+            columnNames: template_revision_id, partial_revision_id
+            constraintName: pk_template_revision_partials
+        - createTable:
+            tableName: partial_references
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_partial_references}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_partial_references_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: source_kind, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: source_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: source_name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: partial_name, type: varchar(100), constraints: {nullable: false}}
+        - createIndex:
+            tableName: partial_references
+            indexName: ix_partial_references_name
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: partial_name}
+        - createIndex:
+            tableName: partial_references
+            indexName: ix_partial_references_source
+            columns:
+              - column: {name: source_id}
