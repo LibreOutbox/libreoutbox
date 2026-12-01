@@ -1,0 +1,21 @@
+# Local development profile: inherits the embedded H2 datasource and allows the dashboard on port 3000.
+# Never use these settings in production.
+libreoutbox:
+  public-url: http://localhost:8080
+  encryption:
+    # Development-only key; production keys come from LIBREOUTBOX_ENCRYPTION_KEYS.
+    keys: dev:ZGV2ZWxvcG1lbnQtb25seS1rZXktMzItYnl0ZXMhISE=
+  identity:
+    secure-cookies: false
+  security:
+    allowed-origins: http://localhost:3000
+  network:
+    allow-private-networks: true
+  providers:
+    # Development-only provider that logs instead of sending.
+    console:
+      enabled: true
+
+logging:
+  level:
+    com.libreoutbox: debug

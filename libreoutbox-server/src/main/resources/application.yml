@@ -1,0 +1,50 @@
+# LibreOutbox server configuration. Every setting can be overridden with environment variables, for
+# example LIBREOUTBOX_ENCRYPTION_KEYS or SPRING_DATASOURCE_URL.
+spring:
+  application:
+    name: libreoutbox
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:file:./data/libreoutbox;AUTO_SERVER=FALSE}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  # LibreOutbox runs its own Liquibase bean (see LiquibaseConfiguration).
+  liquibase:
+    enabled: false
+  jackson:
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: false
+
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+  # Behind a reverse proxy, also set server.forward-headers-strategy=native so client addresses and
+  # HTTPS detection are correct.
+
+libreoutbox:
+  # The server's own public address (scheme, host and optional path prefix of the API). MCP and
+  # OAuth use it as the resource and issuer (instance-wide: tokens are bound to it), and it is the
+  # default base of the links in emails (unsubscribe, open pixel, click redirect) and of provider
+  # feedback webhook URLs. Each workspace can replace those links with its own URL templates
+  # (PATCH /api/v1/workspaces/{id}, links).
+  public-url: ${LIBREOUTBOX_PUBLIC_URL:http://localhost:8080}
+  # Public URL of the dashboard: invitation links (<dashboard>/invitations/accept?token=...) and the
+  # OAuth consent page of MCP clients (<dashboard>/oauth/consent) point to it.
+  dashboard-url: ${LIBREOUTBOX_DASHBOARD_URL:http://localhost:3000}
+  oauth:
+    consent-url: ${LIBREOUTBOX_OAUTH_CONSENT_URL:${libreoutbox.dashboard-url}/oauth/consent}
+  encryption:
+    keys: ${LIBREOUTBOX_ENCRYPTION_KEYS:}
+  identity:
+    setup-code: ${LIBREOUTBOX_SETUP_CODE:}

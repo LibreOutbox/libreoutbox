@@ -1,0 +1,29 @@
+plugins {
+    id 'libreoutbox.application-conventions'
+}
+
+description = 'LibreOutbox server: the runnable self-hosted application and its container image.'
+
+dependencies {
+    implementation platform(libs.spring.boot.bom)
+    implementation project(':libreoutbox-core')
+    // Every provider module; each registers itself through Spring Boot auto-configuration.
+    implementation project(':libreoutbox-provider-smtp')
+    implementation project(':libreoutbox-provider-brevo')
+    implementation project(':libreoutbox-provider-console')
+    runtimeOnly libs.postgresql
+    runtimeOnly libs.h2
+
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.starter.webmvc.test
+}
+
+// A fixed file name, so scripts (the load test) do not depend on the release version.
+tasks.named('bootJar') {
+    archiveFileName = 'libreoutbox-server.jar'
+}
+
+// The server holds only wiring and configuration; behaviour and its coverage gate live in core.
+tasks.named('jacocoTestCoverageVerification') {
+    enabled = false
+}
