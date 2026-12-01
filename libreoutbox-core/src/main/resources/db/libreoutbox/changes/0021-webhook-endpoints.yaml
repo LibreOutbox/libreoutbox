@@ -1,0 +1,42 @@
+# Webhook endpoints: named HTTPS targets of sequence WEBHOOK steps, with an optional signing secret.
+databaseChangeLog:
+  - changeSet:
+      id: 0021-webhook-endpoints
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: webhook_endpoints
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_webhook_endpoints}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_webhook_endpoints_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: endpoint_key, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: url, type: varchar(2048), constraints: {nullable: false}}
+              - column: {name: secret_key_id, type: varchar(255)}
+              - column: {name: secret_wrapped_key, type: varchar(1024)}
+              - column: {name: secret_ciphertext, type: varchar(4096)}
+        - addUniqueConstraint:
+            tableName: webhook_endpoints
+            columnNames: workspace_id, endpoint_key
+            constraintName: uq_webhook_endpoints_key
+        - createIndex:
+            tableName: webhook_endpoints
+            indexName: ix_webhook_endpoints_workspace_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+  # Prefix search indexes with the pattern operator class (see changelog.yaml).
+  - changeSet:
+      id: 0021-webhook-endpoints-postgresql
+      author: libreoutbox
+      dbms: postgresql
+      changes:
+        - createIndex:
+            tableName: webhook_endpoints
+            indexName: ix_webhook_endpoints_key_prefix
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: endpoint_key varchar_pattern_ops, computed: true}
