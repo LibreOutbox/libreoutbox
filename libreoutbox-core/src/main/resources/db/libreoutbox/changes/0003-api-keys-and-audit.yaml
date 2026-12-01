@@ -1,0 +1,51 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0003-api-keys-and-audit
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: api_keys
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_api_keys}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_api_keys_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: prefix, type: varchar(16), constraints: {nullable: false}}
+              - column: {name: key_hash, type: varchar(64), constraints: {nullable: false, unique: true, uniqueConstraintName: uq_api_keys_hash}}
+              - column: {name: scopes, type: varchar(2000), constraints: {nullable: false}}
+              - column: {name: created_by, type: uuid, constraints: {nullable: false}}
+              - column: {name: expires_at, type: timestamp with time zone}
+              - column: {name: last_used_at, type: timestamp with time zone}
+              - column: {name: revoked_at, type: timestamp with time zone}
+        - createIndex:
+            tableName: api_keys
+            indexName: ix_api_keys_workspace_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+        - createTable:
+            tableName: audit_events
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_audit_events}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid}
+              - column: {name: actor_type, type: varchar(20)}
+              - column: {name: actor_id, type: uuid}
+              - column: {name: action, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: target_type, type: varchar(50)}
+              - column: {name: target_id, type: varchar(100)}
+              # The user behind the actor: the signed-in user, the creator of an API key or the user who
+              # authorized an MCP client (actor_id is the user, API key or OAuth grant).
+              - column: {name: actor_user_id, type: uuid}
+              # The MCP client's name when the action happened (grants are deleted after they end).
+              - column: {name: actor_client_name, type: varchar(200)}
+        - createIndex:
+            tableName: audit_events
+            indexName: ix_audit_events_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
