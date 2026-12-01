@@ -1,0 +1,55 @@
+# Providers: where a workspace's email is sent through. Large values use bounded varchar columns (not
+# clob/blob) because Hibernate maps clob to different JDBC types on H2 and PostgreSQL, which fails
+# schema validation; encrypted secrets are stored as base64 text for the same reason.
+# type is the provider type key (SMTP, BREVO, CONSOLE, ...) of an installed provider module; secret
+# settings are one encrypted JSON object.
+databaseChangeLog:
+  - changeSet:
+      id: 0020-providers
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: providers
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_providers}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_providers_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: type, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: from_email, type: varchar(320), constraints: {nullable: false}}
+              - column: {name: from_name, type: varchar(100)}
+              - column: {name: reply_to, type: varchar(320)}
+              - column: {name: settings, type: varchar(4000), constraints: {nullable: false}}
+              - column: {name: secret_key_id, type: varchar(255)}
+              - column: {name: secret_wrapped_key, type: varchar(1024)}
+              - column: {name: secret_ciphertext, type: varchar(4096)}
+              # TRUE for the default provider and NULL otherwise, so the unique constraint below allows
+              # at most one default per workspace (NULLs never collide).
+              - column: {name: is_default, type: boolean}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: last_tested_at, type: timestamp with time zone}
+              - column: {name: last_test_succeeded, type: boolean}
+              # Null: the server default rate (libreoutbox.delivery.default-sends-per-second).
+              - column: {name: max_sends_per_second, type: int}
+              # SHA-256 of the token in the provider feedback webhook URL (unique, so the public
+              # endpoint finds the provider by token without knowing its workspace).
+              - column: {name: feedback_token_hash, type: varchar(64)}
+              # Who tracks opens and clicks for providers that report them themselves (LIBREOUTBOX or
+              # PROVIDER), so they are never counted twice.
+              - column: {name: tracking_source, type: varchar(20), defaultValue: LIBREOUTBOX, constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: providers
+            columnNames: workspace_id, is_default
+            constraintName: uq_providers_default
+        - addUniqueConstraint:
+            tableName: providers
+            columnNames: feedback_token_hash
+            constraintName: uq_providers_feedback_token
+        - createIndex:
+            tableName: providers
+            indexName: ix_providers_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
