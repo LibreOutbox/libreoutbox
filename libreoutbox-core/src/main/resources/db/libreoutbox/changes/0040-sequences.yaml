@@ -1,0 +1,213 @@
+# Sequences: editable drafts, immutable published versions, runs, their step history and the index of
+# runs waiting for an event. Runs execute on the Flowable process engine (flowable schema, managed by
+# Flowable); these tables are LibreOutbox's read model of them.
+# - process_definition_id of a version is the Flowable process definition it was deployed as; runs
+#   started on it stay on it. A run's Flowable process instance id is the run id.
+# - The published version's trigger is copied to sequences (trigger_type, trigger_event) so event
+#   enrolment finds matching sequences with one indexed lookup.
+# - schedule_cursor is the last contact scanned by an unfinished SCHEDULE fire, so large audiences
+#   are enrolled across several short transactions.
+# - contact_id of runs has no foreign key: when a contact is erased its runs are cancelled and
+#   anonymized (contact_id, event_snapshot, run_data and correlation_key cleared) for statistics.
+# - sequence_run_waits holds one row per run waiting in a WAIT_FOR_EVENT step, so an incoming event
+#   finds the runs to resume with one indexed lookup instead of querying the engine.
+databaseChangeLog:
+  - changeSet:
+      id: 0040-sequences
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: sequences
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_sequences}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequences_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: sequence_key, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: description, type: varchar(1000)}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: draft_definition, type: varchar(262144), constraints: {nullable: false}}
+              - column: {name: draft_hash, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: published_version_id, type: uuid}
+              - column: {name: published_version_number, type: int}
+              - column: {name: published_hash, type: varchar(64)}
+              - column: {name: trigger_type, type: varchar(20)}
+              - column: {name: trigger_event, type: varchar(100)}
+              - column: {name: next_scheduled_at, type: timestamp with time zone}
+              - column: {name: schedule_cursor, type: uuid}
+        - addUniqueConstraint:
+            tableName: sequences
+            columnNames: workspace_id, sequence_key
+            constraintName: uq_sequences_key
+        - createIndex:
+            tableName: sequences
+            indexName: ix_sequences_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: sequences
+            indexName: ix_sequences_trigger
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: status}
+              - column: {name: trigger_event}
+        - createIndex:
+            tableName: sequences
+            indexName: ix_sequences_schedule
+            columns:
+              - column: {name: status}
+              - column: {name: next_scheduled_at}
+        - createTable:
+            tableName: sequence_versions
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_sequence_versions}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_versions_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: sequence_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_versions_sequence, referencedTableName: sequences, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: version_number, type: int, constraints: {nullable: false}}
+              - column: {name: definition, type: varchar(262144), constraints: {nullable: false}}
+              - column: {name: definition_hash, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: published_by, type: uuid}
+              - column: {name: process_definition_id, type: varchar(64), constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: sequence_versions
+            columnNames: sequence_id, version_number
+            constraintName: uq_sequence_versions_number
+        - createIndex:
+            tableName: sequence_versions
+            indexName: ix_sequence_versions_workspace
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: sequence_id}
+        - createTable:
+            tableName: sequence_runs
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_sequence_runs}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_runs_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: sequence_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_runs_sequence, referencedTableName: sequences, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: version_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_runs_version, referencedTableName: sequence_versions, referencedColumnNames: id, deleteCascade: true}}
+              # Null after the contact was erased.
+              - column: {name: contact_id, type: uuid}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: current_step, type: varchar(64)}
+              # When a delay ends or a wait times out (informational; the engine holds the timer).
+              - column: {name: wake_at, type: timestamp with time zone}
+              - column: {name: waiting_event, type: varchar(100)}
+              - column: {name: correlation_key, type: varchar(200)}
+              - column: {name: event_snapshot, type: varchar(70000), constraints: {nullable: false}}
+              - column: {name: run_data, type: varchar(70000), constraints: {nullable: false}}
+              - column: {name: step_count, type: int, constraints: {nullable: false}}
+              - column: {name: history_count, type: int, constraints: {nullable: false}}
+              - column: {name: exit_reason, type: varchar(200)}
+              - column: {name: started_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: ended_at, type: timestamp with time zone}
+              - column: {name: expires_at, type: timestamp with time zone}
+        - createIndex:
+            tableName: sequence_runs
+            indexName: ix_sequence_runs_reentry
+            columns:
+              - column: {name: sequence_id}
+              - column: {name: contact_id}
+              - column: {name: status}
+        - createIndex:
+            tableName: sequence_runs
+            indexName: ix_sequence_runs_sequence
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: sequence_id}
+              - column: {name: status}
+              - column: {name: started_at}
+        - createIndex:
+            tableName: sequence_runs
+            indexName: ix_sequence_runs_contact
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: contact_id}
+              - column: {name: started_at}
+        - createIndex:
+            tableName: sequence_runs
+            indexName: ix_sequence_runs_sequence_started
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: sequence_id}
+              - column: {name: started_at}
+        - createTable:
+            tableName: sequence_run_steps
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_sequence_run_steps}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_run_steps_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: sequence_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_run_steps_sequence, referencedTableName: sequences, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: run_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_run_steps_run, referencedTableName: sequence_runs, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: sequence_number, type: int, constraints: {nullable: false}}
+              - column: {name: step_key, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: step_type, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: outcome, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: detail, type: varchar(500)}
+              - column: {name: occurred_at, type: timestamp with time zone, constraints: {nullable: false}}
+        - addUniqueConstraint:
+            tableName: sequence_run_steps
+            columnNames: run_id, sequence_number
+            constraintName: uq_sequence_run_steps_number
+        - createIndex:
+            tableName: sequence_run_steps
+            indexName: ix_sequence_run_steps_stats
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: sequence_id}
+              - column: {name: step_key}
+        - createTable:
+            tableName: sequence_run_waits
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_sequence_run_waits}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_run_waits_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: sequence_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: run_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_sequence_run_waits_run, referencedTableName: sequence_runs, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: contact_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: event_name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: correlation_key, type: varchar(200)}
+              - column: {name: step_key, type: varchar(64), constraints: {nullable: false}}
+              - column: {name: timeout_at, type: timestamp with time zone, constraints: {nullable: false}}
+        - createIndex:
+            tableName: sequence_run_waits
+            indexName: ix_sequence_run_waits_event
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: contact_id}
+              - column: {name: event_name}
+        - createIndex:
+            tableName: sequence_run_waits
+            indexName: ix_sequence_run_waits_run
+            columns:
+              - column: {name: run_id}
+        - createIndex:
+            tableName: sequence_run_waits
+            indexName: ix_sequence_run_waits_sequence
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: sequence_id}
+  # Prefix search indexes with the pattern operator class (see changelog.yaml).
+  - changeSet:
+      id: 0040-sequences-postgresql
+      author: libreoutbox
+      dbms: postgresql
+      changes:
+        - createIndex:
+            tableName: sequences
+            indexName: ix_sequences_key_prefix
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: sequence_key varchar_pattern_ops, computed: true}
