@@ -1,0 +1,41 @@
+databaseChangeLog:
+  - changeSet:
+      id: 0011-audiences
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: audiences
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_audiences}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_audiences_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              # KEY is a reserved word in H2, hence the prefixed column name.
+              - column: {name: resource_key, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: name, type: varchar(100), constraints: {nullable: false}}
+              - column: {name: description, type: varchar(1000)}
+              - column: {name: definition, type: clob, constraints: {nullable: false}}
+              - column: {name: archived_at, type: timestamp with time zone}
+        - addUniqueConstraint:
+            tableName: audiences
+            columnNames: workspace_id, resource_key
+            constraintName: uq_audiences_key
+        - createIndex:
+            tableName: audiences
+            indexName: ix_audiences_workspace_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+  # Prefix search indexes with the pattern operator class (see changelog.yaml).
+  - changeSet:
+      id: 0011-audiences-postgresql
+      author: libreoutbox
+      dbms: postgresql
+      changes:
+        - createIndex:
+            tableName: audiences
+            indexName: ix_audiences_key_prefix
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: resource_key varchar_pattern_ops, computed: true}
