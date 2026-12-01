@@ -1,0 +1,136 @@
+# Campaigns (one-off marketing broadcasts to an audience) and their captured recipients.
+# - template_id, audience_id and provider_id have no foreign keys: templates, audiences and providers
+#   may be deleted while a campaign keeps its pinned template revision and the audience definition it
+#   copied at launch (a missing reference pauses or blocks the campaign instead).
+# - Recipients are captured once from the pinned audience definition; capture_cursor (the last
+#   scanned contact id) makes the capture resumable, and the unique (campaign_id, contact_id)
+#   constraint guards against duplicates. contact_id is null after the contact was erased.
+# - dispatch_lease_until is the claim of the instance that currently dispatches the campaign.
+databaseChangeLog:
+  - changeSet:
+      id: 0050-campaigns
+      author: libreoutbox
+      changes:
+        - createTable:
+            tableName: campaigns
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_campaigns}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_campaigns_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: name, type: varchar(200), constraints: {nullable: false}}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: pause_reason, type: varchar(40)}
+              - column: {name: template_id, type: uuid, constraints: {nullable: false}}
+              - column: {name: template_key, type: varchar(100), constraints: {nullable: false}}
+              # Pinned at launch.
+              - column: {name: template_revision_id, type: uuid}
+              - column: {name: audience_id, type: uuid, constraints: {nullable: false}}
+              # Copied at launch ({} until then; only read once template_revision_id is pinned).
+              - column: {name: audience_definition, type: clob, constraints: {nullable: false}}
+              # Null: the workspace default provider at send time.
+              - column: {name: provider_id, type: uuid}
+              - column: {name: data, type: clob, constraints: {nullable: false}}
+              - column: {name: max_sends_per_minute, type: int, constraints: {nullable: false}}
+              - column: {name: max_hard_bounce_rate, type: double precision, constraints: {nullable: false}}
+              - column: {name: max_complaint_rate, type: double precision, constraints: {nullable: false}}
+              - column: {name: minimum_submitted, type: int, constraints: {nullable: false}}
+              - column: {name: scheduled_at, type: timestamp with time zone}
+              - column: {name: started_at, type: timestamp with time zone}
+              - column: {name: completed_at, type: timestamp with time zone}
+              - column: {name: expected_recipients, type: bigint}
+              - column: {name: captured_recipients, type: bigint, constraints: {nullable: false}}
+              - column: {name: capture_cursor, type: uuid}
+              - column: {name: audience_captured, type: boolean, constraints: {nullable: false}}
+              - column: {name: dispatch_lease_until, type: timestamp with time zone}
+              # The user who created the campaign (or the creator of the API key).
+              - column: {name: created_by, type: uuid}
+        - createIndex:
+            tableName: campaigns
+            indexName: ix_campaigns_workspace_created
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: campaigns
+            indexName: ix_campaigns_workspace_status
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: status}
+              - column: {name: created_at}
+        - createIndex:
+            tableName: campaigns
+            indexName: ix_campaigns_dispatch
+            columns:
+              - column: {name: status}
+              - column: {name: scheduled_at}
+        - createIndex:
+            tableName: campaigns
+            indexName: ix_campaigns_workspace_name
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: name}
+        - createTable:
+            tableName: campaign_recipients
+            columns:
+              - column: {name: id, type: uuid, constraints: {primaryKey: true, primaryKeyName: pk_campaign_recipients}}
+              - column: {name: version, type: bigint, constraints: {nullable: false}}
+              - column: {name: created_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: updated_at, type: timestamp with time zone, constraints: {nullable: false}}
+              - column: {name: workspace_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_campaign_recipients_workspace, referencedTableName: workspaces, referencedColumnNames: id, deleteCascade: true}}
+              - column: {name: campaign_id, type: uuid, constraints: {nullable: false, foreignKeyName: fk_campaign_recipients_campaign, referencedTableName: campaigns, referencedColumnNames: id, deleteCascade: true}}
+              # Null after the contact was erased.
+              - column: {name: contact_id, type: uuid}
+              - column: {name: status, type: varchar(20), constraints: {nullable: false}}
+              - column: {name: skip_reason, type: varchar(40)}
+              - column: {name: message_id, type: uuid}
+              - column: {name: queued_at, type: timestamp with time zone}
+        # Both databases allow several NULL contact ids (erased contacts) under a unique constraint.
+        - addUniqueConstraint:
+            tableName: campaign_recipients
+            columnNames: campaign_id, contact_id
+            constraintName: uq_campaign_recipients_contact
+        - createIndex:
+            tableName: campaign_recipients
+            indexName: ix_campaign_recipients_status
+            columns:
+              - column: {name: campaign_id}
+              - column: {name: status}
+        - createIndex:
+            tableName: campaign_recipients
+            indexName: ix_campaign_recipients_queued
+            columns:
+              - column: {name: campaign_id}
+              - column: {name: queued_at}
+        - createIndex:
+            tableName: campaign_recipients
+            indexName: ix_campaign_recipients_contact
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: contact_id}
+        - createIndex:
+            tableName: campaign_recipients
+            indexName: ix_campaign_recipients_campaign_id
+            columns:
+              - column: {name: campaign_id}
+              - column: {name: id}
+        - createIndex:
+            tableName: campaign_recipients
+            indexName: ix_campaign_recipients_status_id
+            columns:
+              - column: {name: campaign_id}
+              - column: {name: status}
+              - column: {name: id}
+  # Prefix search indexes with the pattern operator class (see changelog.yaml).
+  - changeSet:
+      id: 0050-campaigns-postgresql
+      author: libreoutbox
+      dbms: postgresql
+      changes:
+        - createIndex:
+            tableName: campaigns
+            indexName: ix_campaigns_name_prefix
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: (lower(name)) varchar_pattern_ops, computed: true}
