@@ -64,7 +64,8 @@ tasks.withType(Test).configureEach {
 }
 
 // Integration tests run twice: against H2 (fast, embedded) and against PostgreSQL (Testcontainers),
-// selected by the libreoutbox.test.database system property read by the test harness.
+// selected by the libreoutbox.test.database system property read by the test harness. check runs
+// both, one after the other; CI runs the PostgreSQL run as a separate job, in parallel.
 def integrationTestPostgres = tasks.register('integrationTestPostgres', Test) {
     description = 'Runs integration tests against PostgreSQL (requires Docker).'
     group = 'verification'
@@ -75,13 +76,18 @@ def integrationTestPostgres = tasks.register('integrationTestPostgres', Test) {
 }
 
 def integrationTest = tasks.register('integrationTest', Test) {
-    description = 'Runs integration tests against H2, then (through its dependency) against PostgreSQL.'
+    description = 'Runs integration tests against H2 (integrationTestPostgres runs them against PostgreSQL).'
     group = 'verification'
     testClassesDirs = sourceSets.integrationTest.output.classesDirs
     classpath = sourceSets.integrationTest.runtimeClasspath
     systemProperty 'libreoutbox.test.database', 'h2'
     shouldRunAfter tasks.named('test')
-    finalizedBy integrationTestPostgres
+}
+
+// Both runs start a Spring context per configuration and the renderer container: running them at the
+// same time on one machine only makes both slower.
+integrationTestPostgres.configure {
+    mustRunAfter integrationTest
 }
 
 def architectureTest = tasks.register('architectureTest', Test) {
@@ -146,8 +152,11 @@ def coverageClasses = files(sourceSets.main.output.classesDirs).asFileTree.match
     exclude coverageExclusions
 }
 
+// Coverage counts the unit and H2 integration runs, and the PostgreSQL run when it is part of the
+// same build (CI runs it as a separate job).
 tasks.named('jacocoTestReport', JacocoReport) {
-    dependsOn tasks.named('test'), integrationTest, integrationTestPostgres
+    dependsOn tasks.named('test'), integrationTest
+    mustRunAfter integrationTestPostgres
     executionData.setFrom(coverageExecutionData.filter { it.exists() })
     classDirectories.setFrom(coverageClasses)
     reports {
@@ -157,7 +166,8 @@ tasks.named('jacocoTestReport', JacocoReport) {
 }
 
 tasks.named('jacocoTestCoverageVerification', JacocoCoverageVerification) {
-    dependsOn tasks.named('test'), integrationTest, integrationTestPostgres
+    dependsOn tasks.named('test'), integrationTest
+    mustRunAfter integrationTestPostgres
     executionData.setFrom(coverageExecutionData.filter { it.exists() })
     classDirectories.setFrom(coverageClasses)
     violationRules {
