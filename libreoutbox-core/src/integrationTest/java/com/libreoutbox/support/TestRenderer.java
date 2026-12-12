@@ -13,8 +13,8 @@ import org.testcontainers.utility.DockerImageName;
  * PostgreSQL container). The image is {@code libreoutbox-renderer:local} unless the {@code
  * libreoutbox.test.renderer-image} system property names another one: build it from the release CI
  * uses with {@code docker build -t libreoutbox-renderer:local .github/renderer}, or from the
- * renderer repository with {@code docker build -t libreoutbox-renderer:local .}. It runs hardened as
- * in production: read-only root file system, no capabilities.
+ * renderer repository with {@code docker build -t libreoutbox-renderer:local .}. It runs hardened
+ * as in production: read-only root file system, no capabilities.
  */
 public final class TestRenderer {
     private static final String IMAGE =
