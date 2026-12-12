@@ -57,8 +57,6 @@ tasks.withType(JavaCompile).configureEach {
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     maxHeapSize = '768m'
-    // Test JVMs are short-lived: the C1 compiler alone warms up faster than tiered compilation.
-    jvmArgs '-XX:TieredStopAtLevel=1'
     testLogging {
         events 'failed'
         exceptionFormat 'full'

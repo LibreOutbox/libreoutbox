@@ -4,6 +4,7 @@
 package com.libreoutbox.identity.service;
 
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 /**
@@ -13,19 +14,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class PasswordHasher {
-    private final Argon2PasswordEncoder encoder;
-    private final String dummyHash;
-
-    /** Argon2id with Spring Security's recommended parameters. */
-    public PasswordHasher() {
-        this(Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8());
-    }
-
-    /** Argon2id with other parameters, for test suites that hash many passwords. */
-    public PasswordHasher(Argon2PasswordEncoder encoder) {
-        this.encoder = encoder;
-        this.dummyHash = encoder.encode("timing-equaliser-password");
-    }
+    private final PasswordEncoder encoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+    private final String dummyHash = encoder.encode("timing-equaliser-password");
 
     public String hash(String password) {
         return encoder.encode(password);
