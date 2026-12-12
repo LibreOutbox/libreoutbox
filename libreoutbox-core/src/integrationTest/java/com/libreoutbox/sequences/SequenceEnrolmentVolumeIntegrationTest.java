@@ -26,14 +26,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Enrols a whole workspace through a schedule and lets the real job executor (8 threads) run the
- * first steps, measuring both phases. The volume defaults to 2,000 contacts so the suite stays
- * fast; set {@code -Dlibreoutbox.test.enrolment-volume=100000} to measure more.
+ * first steps, measuring both phases. The volume defaults to 400 contacts (four enrolment batches)
+ * so the suite stays fast; set {@code -Dlibreoutbox.test.enrolment-volume=100000} to measure more.
  */
 class SequenceEnrolmentVolumeIntegrationTest extends SequenceTestBase {
     private static final Logger log =
             LoggerFactory.getLogger(SequenceEnrolmentVolumeIntegrationTest.class);
 
-    private static final int VOLUME = Integer.getInteger("libreoutbox.test.enrolment-volume", 2000);
+    private static final int VOLUME = Integer.getInteger("libreoutbox.test.enrolment-volume", 400);
     private static final Duration MAX_PROCESSING = Duration.ofMinutes(10);
 
     @Autowired private ContactService contacts;
