@@ -21,5 +21,4 @@ data/
 *.iml
 .vscode/
 .DS_Store
-.renderer/
 .claude/settings.local.json

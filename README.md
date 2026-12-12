@@ -40,7 +40,8 @@ are published in the file: never use it in production (see `deploy/compose.yaml`
 - JDK 25 (Temurin recommended). Gradle can also download it through its toolchain support.
 - The [libreoutbox-renderer](https://github.com/LibreOutbox/libreoutbox-renderer), to render
   templates: its published image (below), or a checkout with its Node.js version.
-- Docker, only for the PostgreSQL integration tests (Testcontainers).
+- Docker, for the integration tests (the renderer and PostgreSQL run in Testcontainers; see
+  [CONTRIBUTING](CONTRIBUTING.md)).
 
 ## Run locally
 
