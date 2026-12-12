@@ -57,6 +57,8 @@ tasks.withType(JavaCompile).configureEach {
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
     maxHeapSize = '768m'
+    // Test JVMs are short-lived: the C1 compiler alone warms up faster than tiered compilation.
+    jvmArgs '-XX:TieredStopAtLevel=1'
     testLogging {
         events 'failed'
         exceptionFormat 'full'
@@ -73,6 +75,8 @@ def integrationTestPostgres = tasks.register('integrationTestPostgres', Test) {
     classpath = sourceSets.integrationTest.runtimeClasspath
     systemProperty 'libreoutbox.test.database', 'postgres'
     shouldRunAfter tasks.named('test')
+    // Coverage comes from the unit and H2 runs; the agent would only slow this run down.
+    extensions.getByType(JacocoTaskExtension).enabled = false
 }
 
 def integrationTest = tasks.register('integrationTest', Test) {
@@ -144,19 +148,16 @@ def coverageExclusions = [
 
 def coverageExecutionData = files(
         layout.buildDirectory.file('jacoco/test.exec'),
-        layout.buildDirectory.file('jacoco/integrationTest.exec'),
-        layout.buildDirectory.file('jacoco/integrationTestPostgres.exec')
+        layout.buildDirectory.file('jacoco/integrationTest.exec')
 )
 
 def coverageClasses = files(sourceSets.main.output.classesDirs).asFileTree.matching {
     exclude coverageExclusions
 }
 
-// Coverage counts the unit and H2 integration runs, and the PostgreSQL run when it is part of the
-// same build (CI runs it as a separate job).
+// Coverage counts the unit and H2 integration runs.
 tasks.named('jacocoTestReport', JacocoReport) {
     dependsOn tasks.named('test'), integrationTest
-    mustRunAfter integrationTestPostgres
     executionData.setFrom(coverageExecutionData.filter { it.exists() })
     classDirectories.setFrom(coverageClasses)
     reports {
@@ -167,7 +168,6 @@ tasks.named('jacocoTestReport', JacocoReport) {
 
 tasks.named('jacocoTestCoverageVerification', JacocoCoverageVerification) {
     dependsOn tasks.named('test'), integrationTest
-    mustRunAfter integrationTestPostgres
     executionData.setFrom(coverageExecutionData.filter { it.exists() })
     classDirectories.setFrom(coverageClasses)
     violationRules {
