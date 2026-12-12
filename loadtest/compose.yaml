@@ -165,7 +165,7 @@ services:
         condition: service_healthy
 
   k6:
-    image: grafana/k6:1.8.3
+    image: grafana/k6:2.4.0
     profiles: [tools]
     working_dir: /scripts
     environment:
