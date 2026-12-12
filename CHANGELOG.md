@@ -1,0 +1,32 @@
+# Changelog
+
+## 1.0.0 (2026-12-12)
+
+
+### Features
+
+* **audiences:** add audiences with estimates over keyset pages ([7c1ad3f](https://github.com/LibreOutbox/libreoutbox/commit/7c1ad3fb659f721d860d00b24fc115288730196d))
+* **campaigns:** add one-off marketing campaigns with paced dispatch ([51a6f90](https://github.com/LibreOutbox/libreoutbox/commit/51a6f906f272b94d7a47fd6ecf3e1458eeef6ce6))
+* **contacts:** add contacts and suppressions ([ca2ed75](https://github.com/LibreOutbox/libreoutbox/commit/ca2ed75d2eb6add0c1eab1b4aef5174716557c3b))
+* **core:** add the core library foundation ([7e9216a](https://github.com/LibreOutbox/libreoutbox/commit/7e9216a73c9dd3a25b7f0dfd7a911a57a4df74ec))
+* **events:** ingest contact events ([3f8a799](https://github.com/LibreOutbox/libreoutbox/commit/3f8a799250ff9eaabb0a0307cfcef97c6dc52c37))
+* **identity:** add accounts, first-run setup and sessions ([4079a5b](https://github.com/LibreOutbox/libreoutbox/commit/4079a5bef63b91896bd494b4c4bc377c0e291933))
+* **mcp:** add the MCP server for AI assistants ([31f87df](https://github.com/LibreOutbox/libreoutbox/commit/31f87df813e93b2debb963a3b073fecd1aa4ef4a))
+* **messaging:** add the contact activity timeline and statistics ([5294712](https://github.com/LibreOutbox/libreoutbox/commit/529471248ccd3108a922eff87db50361fef1e3c5))
+* **messaging:** preview sent messages without tracking ([c5f6ef0](https://github.com/LibreOutbox/libreoutbox/commit/c5f6ef03c7d3d7519b4a89f6bac8e55b213b9d33))
+* **messaging:** process provider feedback ([4f04e2a](https://github.com/LibreOutbox/libreoutbox/commit/4f04e2abac2f8704c063f0c397ef2a39ecae6742))
+* **messaging:** send email through a shared delivery queue ([011f128](https://github.com/LibreOutbox/libreoutbox/commit/011f128cc902432b3685bd7720ab6cfe7dca9c25))
+* **oauth:** add an embedded OAuth 2.1 authorization server ([1b87c52](https://github.com/LibreOutbox/libreoutbox/commit/1b87c52002702009933b09569bbb7aa8522db4d0))
+* **observability:** export logs over OTLP and log structured JSON ([e1ee65c](https://github.com/LibreOutbox/libreoutbox/commit/e1ee65cc93624e2d6d1576228d11d38180ede1a9))
+* **provider-api:** add the email provider SPI and contract test kit ([3ee805f](https://github.com/LibreOutbox/libreoutbox/commit/3ee805f042bf49989a156f63d3feee448bc2fe3a))
+* **providers:** add the SMTP, Brevo and console provider modules ([eb1096b](https://github.com/LibreOutbox/libreoutbox/commit/eb1096b9662f02815877f4cb4d46aa12c910d2f5))
+* **providers:** configure email providers per workspace ([7dbfdd7](https://github.com/LibreOutbox/libreoutbox/commit/7dbfdd7daa05f6b40a7704cb5f3f6fd9075de3ac))
+* **search:** add indexed global search and list indexes ([9a89d31](https://github.com/LibreOutbox/libreoutbox/commit/9a89d317ca18c610092dfa545a7d2dce307a9697))
+* **sequences:** run automated sequences on the Flowable engine ([cb023bc](https://github.com/LibreOutbox/libreoutbox/commit/cb023bc58d6f791abebb9b606c1606db5ca748f7))
+* **server:** add the runnable LibreOutbox server ([dc50859](https://github.com/LibreOutbox/libreoutbox/commit/dc50859ffb184dab40a22cd734f55315c5339d96))
+* **templates:** add Handlebars templates, partials and the renderer ([a02a2db](https://github.com/LibreOutbox/libreoutbox/commit/a02a2db57ea56f2c0dda223b53dffd104673396d))
+* **templates:** store a shared preview context per template ([7bdb2c5](https://github.com/LibreOutbox/libreoutbox/commit/7bdb2c550cc3a587fc5f2f9558842d4df202f162))
+* **tracking:** track opens and clicks and add one-click unsubscribe ([496b6d7](https://github.com/LibreOutbox/libreoutbox/commit/496b6d7a1ee35577f4fbc09050d8563b1587d49e))
+* **webhooks:** add webhook endpoints and a controlled HTTP executor ([a03ada7](https://github.com/LibreOutbox/libreoutbox/commit/a03ada7a6b315f8f63280d66f498056338bda08b))
+* **workspaces:** add API keys and the audit log ([0a74824](https://github.com/LibreOutbox/libreoutbox/commit/0a748248b92ac1e602cc01fcabb378c9a74454af))
+* **workspaces:** add workspaces, members and invitations ([72f1fe0](https://github.com/LibreOutbox/libreoutbox/commit/72f1fe0c16feb1bf3c09e5c28fb03fd52489a213))
