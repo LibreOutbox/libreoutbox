@@ -192,8 +192,8 @@ decision considers performance and scale, and documents the expected load when i
 
 - `test` runs fast unit tests in `src/test/java`; `integrationTest` runs the feature scenarios in
   `src/integrationTest/java` against H2 and `integrationTestPostgres` against PostgreSQL (Testcontainers);
-  `architectureTest` runs ArchUnit rules in
-  `src/architectureTest/java`. `check` runs them all; CI runs the PostgreSQL run as a parallel job.
+  `architectureTest` runs ArchUnit rules in `src/architectureTest/java`. `check` runs them all; CI runs
+  the PostgreSQL run as a parallel job.
 - Cover normal behaviour, validation failures, boundaries, authorization (wrong role, wrong workspace,
   missing credentials) and failure paths. Don't add tests that only mirror boilerplate.
 - Name tests `given_someStateOrBehaviour_when_methodName_then_expectedOutcome`. Use exact `// GIVEN`,
