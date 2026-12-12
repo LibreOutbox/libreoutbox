@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/LibreOutbox/libreoutbox/compare/v1.0.0...v1.0.1) (2026-12-12)
+
+
+### Continuous Integration
+
+* **release:** attach the SBOM to each GitHub release ([#5](https://github.com/LibreOutbox/libreoutbox/issues/5)) ([e3bc9a6](https://github.com/LibreOutbox/libreoutbox/commit/e3bc9a649c746bd9d7c6c0b6e99d3595293740f5))
+
 ## 1.0.0 (2026-12-12)
 
 
