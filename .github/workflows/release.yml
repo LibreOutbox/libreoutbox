@@ -2,9 +2,11 @@
 #
 # 1. release-please maintains a release pull request (version bump in gradle.properties and
 #    CHANGELOG.md, derived from Conventional Commits). Nothing is published until a maintainer merges it.
-# 2. When the release pull request is merged, release-please tags the release and the jobs below build
-#    and publish: a multi-architecture OCI image to GHCR (signed with Sigstore cosign, with SLSA build
-#    provenance and a CycloneDX SBOM attestation).
+# 2. When the release pull request is merged, release-please tags the release and creates it as a draft,
+#    and the jobs below build and publish: a multi-architecture OCI image to GHCR (signed with Sigstore
+#    cosign, with SLSA build provenance and a CycloneDX SBOM attestation).
+# 3. The last job attaches the SBOM to the draft release and then publishes it. Published releases are
+#    immutable, so files can only be added while the release is a draft.
 #
 # Publishing jobs run in the protected "release" environment (configure required reviewers in the
 # repository settings) and receive only the permissions they need.
@@ -160,8 +162,14 @@ jobs:
           subject-digest: ${{ steps.manifest.outputs.digest }}
           sbom-path: libreoutbox-server/build/reports/cyclonedx/application.cdx.json
           push-to-registry: true
-      - name: Attach SBOM to the GitHub release
+      - name: Attach SBOM and publish the GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag }}
-        run: gh release upload "${TAG}" libreoutbox-server/build/reports/cyclonedx/application.cdx.json --clobber
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          sbom="libreoutbox-${VERSION}.cdx.json"
+          cp libreoutbox-server/build/reports/cyclonedx/application.cdx.json "${sbom}"
+          gh release upload "${TAG}" "${sbom}" --clobber
+          gh release edit "${TAG}" --draft=false --latest
