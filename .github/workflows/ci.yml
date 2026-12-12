@@ -39,25 +39,55 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      # Integration tests run the real template renderer (Testcontainers, image libreoutbox-renderer:local),
-      # built from a pinned release of libreoutbox-renderer so every run tests the same renderer. Bump the
-      # ref together with backend changes that need a newer renderer.
-      - name: Check out the renderer
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: LibreOutbox/libreoutbox-renderer
-          ref: 23b045e4aa866c07c6c1293dbb73de5963a0f836 # v1.0.0
-          path: .renderer
-          persist-credentials: false
-      - name: Build the renderer image
-        run: docker build --pull -t libreoutbox-renderer:local .renderer
-      - name: Verify (format, static analysis, unit, integration, architecture tests, coverage)
-        run: ./gradlew check jacocoTestReport --continue
+      # Integration tests run the real template renderer (Testcontainers, image libreoutbox-renderer:local):
+      # the release pinned in .github/renderer/Dockerfile, which Dependabot updates.
+      - name: Prepare the renderer image
+        run: docker build --pull -t libreoutbox-renderer:local .github/renderer
+      # The PostgreSQL integration run is the postgres job below, which runs in parallel.
+      - name: Verify (format, static analysis, unit, H2 integration, architecture tests, coverage)
+        run: ./gradlew check jacocoTestReport -x integrationTestPostgres --continue
       - name: Upload test and coverage reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          retention-days: 14
+
+  postgres:
+    name: PostgreSQL integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      # Also validates the Gradle wrapper checksum against the official distributions.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      # Integration tests run the real template renderer (Testcontainers, image libreoutbox-renderer:local):
+      # the release pinned in .github/renderer/Dockerfile, which Dependabot updates.
+      - name: Prepare the renderer image
+        run: docker build --pull -t libreoutbox-renderer:local .github/renderer
+      - name: Integration tests on PostgreSQL
+        run: ./gradlew integrationTestPostgres --continue
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-postgres
           path: |
             **/build/reports/
             **/build/test-results/

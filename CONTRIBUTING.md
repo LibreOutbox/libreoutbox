@@ -34,7 +34,14 @@ Gradle project, so no manual SDK setup is needed.
 
 See the [README](README.md) for running the server, the renderer and the dashboard locally.
 
-Integration tests run against H2 and against PostgreSQL in Testcontainers, so Docker must be running.
+Integration tests run against H2 and against PostgreSQL, with the real template renderer and
+PostgreSQL in Testcontainers, so Docker must be running. They use the renderer image
+`libreoutbox-renderer:local`: build it from the release CI tests against, or from a renderer
+checkout to test renderer changes.
+
+```sh
+docker build --pull -t libreoutbox-renderer:local .github/renderer
+```
 
 ## Conventions
 

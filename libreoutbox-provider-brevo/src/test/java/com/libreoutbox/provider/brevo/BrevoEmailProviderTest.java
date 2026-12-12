@@ -43,7 +43,7 @@ class BrevoEmailProviderTest {
             WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
 
     private final BrevoEmailProvider provider =
-            BrevoTestSupport.provider(BREVO.getPort(), Duration.ofMillis(800));
+            BrevoTestSupport.provider(BREVO.getPort(), Duration.ofSeconds(5));
     private final EmailConnection connection =
             BrevoTestSupport.connection(BrevoTestSupport.API_KEY, null, true);
 
@@ -147,11 +147,6 @@ class BrevoEmailProviderTest {
                         aResponse().withStatus(502),
                         "BREVO_UNAVAILABLE",
                         FailureKind.TEMPORARY,
-                        null),
-                Arguments.of(
-                        aResponse().withStatus(201).withFixedDelay(2000),
-                        "BREVO_TIMEOUT",
-                        FailureKind.TEMPORARY,
                         null));
     }
 
@@ -178,6 +173,26 @@ class BrevoEmailProviderTest {
                             assertThat(failure.kind()).isEqualTo(kind);
                             assertThat(failure.retryAfter()).isEqualTo(retryAfter);
                             assertThat(failure.message()).doesNotContain("ada@");
+                        });
+    }
+
+    @Test
+    void given_slowBrevo_when_send_then_temporaryTimeout() {
+        // GIVEN
+        BrevoEmailProvider impatient =
+                BrevoTestSupport.provider(BREVO.getPort(), Duration.ofMillis(300));
+        stub(aResponse().withStatus(201).withFixedDelay(3000));
+
+        // WHEN
+        List<SendResult> results = impatient.send(connection, List.of(email()));
+
+        // THEN
+        assertThat(results.get(0))
+                .isInstanceOfSatisfying(
+                        SendResult.Failed.class,
+                        failed -> {
+                            assertThat(failed.failure().code()).isEqualTo("BREVO_TIMEOUT");
+                            assertThat(failed.failure().kind()).isEqualTo(FailureKind.TEMPORARY);
                         });
     }
 

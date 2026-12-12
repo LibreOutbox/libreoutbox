@@ -27,6 +27,18 @@ updates:
       default-days: 7
     commit-message:
       prefix: "build"
+  # The renderer release the integration tests run against. Our own renderer is exempt from the
+  # cooldown, so each new release is tested here the next day.
+  - package-ecosystem: docker
+    directory: /.github/renderer
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+      exclude: ["*libreoutbox-renderer"]
+    commit-message:
+      prefix: "build"
+      include: scope
   - package-ecosystem: github-actions
     directory: /
     schedule:
