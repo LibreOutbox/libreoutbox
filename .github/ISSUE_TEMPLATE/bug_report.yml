@@ -11,7 +11,7 @@ body:
     attributes:
       label: Version
       description: LibreOutbox version or image tag (see /internal/info).
-      placeholder: 1.0.0
+      placeholder: x.x.x
     validations:
       required: true
   - type: dropdown
