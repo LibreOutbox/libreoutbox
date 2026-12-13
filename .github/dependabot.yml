@@ -1,12 +1,15 @@
 # Dependency updates wait 7 days after a release (cooldown). Groups take only minor and patch updates;
 # each major update gets its own pull request, so one that is not supported yet does not block the
 # others.
+# Minor and patch updates merge on their own once CI passes (see workflows/dependabot-auto-merge.yml).
+# Commit prefixes decide releases: build(deps) updates what ships and opens a release pull request;
+# chore(deps) and ci(deps) update tooling, tests and workflows and do not.
 version: 2
 updates:
   - package-ecosystem: gradle
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 7
     groups:
@@ -19,14 +22,25 @@ updates:
     commit-message:
       prefix: "build"
       include: scope
+  # The deployment example ships to users; the development and load test stacks do not.
   - package-ecosystem: docker-compose
-    directories: ["/", "/deploy", "/loadtest"]
+    directory: /deploy
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 7
     commit-message:
       prefix: "build"
+      include: scope
+  - package-ecosystem: docker-compose
+    directories: ["/", "/loadtest"]
+    schedule:
+      interval: daily
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "chore"
+      include: scope
   # The renderer release the integration tests run against. Our own renderer is exempt from the
   # cooldown, so each new release is tested here the next day.
   - package-ecosystem: docker
@@ -37,7 +51,7 @@ updates:
       default-days: 7
       exclude: ["*libreoutbox-renderer"]
     commit-message:
-      prefix: "build"
+      prefix: "chore"
       include: scope
   - package-ecosystem: github-actions
     directory: /
@@ -50,3 +64,4 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "ci"
+      include: scope
