@@ -236,7 +236,9 @@ file self-contained (no `.env`, build contexts or mounted files) and its secrets
 
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `build:`, `ci:`, `chore:`), one
   logical change per commit; breaking changes use `!` or a `BREAKING CHANGE:` footer. release-please
-  derives versions (SemVer) and the changelog from them.
+  derives versions (SemVer) and the changelog from them. `feat`, `fix` and `build` commits open a
+  release pull request, so use `build` only for changes to what ships (runtime dependencies, the image,
+  the deployment example) and `chore` for tooling.
 - Do not add `Co-Authored-By` (or any other co-author or AI attribution) trailers to commit messages.
 - Commit messages, pull request descriptions and code comments are public. Describe what a change
   does and the rule it follows, not how the code could be attacked: do not explain potential attack
