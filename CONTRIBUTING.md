@@ -61,6 +61,8 @@ The rules for humans and coding agents alike are in [AGENTS.md](AGENTS.md). In s
 - Use [Conventional Commits](https://www.conventionalcommits.org): `feat(contacts): add CSV import`,
   `fix(delivery): retry on 421 replies`, `docs: …`. Breaking changes use `feat!:` or a
   `BREAKING CHANGE:` footer. Pull request titles must follow the same format because we squash-merge.
+  `feat`, `fix` and `build` (changes to what ships, such as runtime dependencies) lead to a release;
+  `chore` is for tooling.
 - Keep pull requests focused and include tests and OpenAPI documentation updates. Product documentation
   lives in the separate libreoutbox-docs repository.
 - CI must be green: build and tests, CodeQL, dependency review, secret scanning, workflow linting and
