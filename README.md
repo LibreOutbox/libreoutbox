@@ -11,7 +11,7 @@
 
 LibreOutbox is provider-agnostic, open-source email infrastructure: one API for transactional email,
 contacts, templates, sequences and campaigns that you host yourself, in front of whichever email
-provider you choose (an SMTP relay or an email service such as Brevo). It runs on PostgreSQL, scales
+provider you choose (an SMTP relay, Amazon SES or Brevo). It runs on PostgreSQL, scales
 out by running more nodes of the same application, and renders templates only through the separate,
 sandboxed [renderer service](https://github.com/LibreOutbox/libreoutbox-renderer). The optional
 [dashboard](https://github.com/LibreOutbox/libreoutbox-web) is a separate project too.

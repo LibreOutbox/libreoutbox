@@ -1,0 +1,16 @@
+plugins {
+    id 'libreoutbox.provider-conventions'
+}
+
+description = 'Amazon SES v2 delivery and signed SNS feedback.'
+
+dependencies {
+    implementation platform(libs.aws.bom)
+    implementation 'software.amazon.awssdk:sesv2'
+    implementation 'software.amazon.awssdk:sns'
+    implementation 'software.amazon.awssdk:apache5-client'
+    implementation 'tools.jackson.core:jackson-databind'
+    implementation 'org.eclipse.angus:jakarta.mail'
+    implementation libs.jsoup
+    implementation "com.github.ben-manes.caffeine:caffeine"
+}

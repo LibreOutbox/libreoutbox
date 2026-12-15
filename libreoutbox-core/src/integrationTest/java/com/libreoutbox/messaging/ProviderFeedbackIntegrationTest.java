@@ -66,6 +66,87 @@ class ProviderFeedbackIntegrationTest extends MessagingTestBase {
     }
 
     @Test
+    void given_sesProvider_when_create_then_credentialsStayPrivateAndTrackingDefaultsToProvider()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        String body = sesBody("eu-central-1");
+
+        // WHEN
+        Map<String, Object> provider =
+                Bodies.read(
+                        mvc.perform(owner.post("/api/v1/providers").content(body))
+                                .andExpect(status().isCreated()));
+
+        // THEN
+        assertThat(provider.get("trackingSource")).isEqualTo("PROVIDER");
+        assertThat(provider.toString()).doesNotContain("example-id", "example-secret");
+        assertThat(provider.get("configuredSecrets").toString())
+                .contains("accessKeyId", "secretAccessKey");
+    }
+
+    @Test
+    void given_unsignedSesNotification_when_receive_then_unauthorized() throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        var provider =
+                Bodies.read(
+                        mvc.perform(
+                                        owner.post("/api/v1/providers")
+                                                .content(sesBody("eu-central-1")))
+                                .andExpect(status().isCreated()));
+        String path =
+                URI.create((String) ((Map<?, ?>) provider.get("feedback")).get("url")).getPath();
+
+        // WHEN
+        var response =
+                mvc.perform(
+                        post(path)
+                                .contentType(MediaType.TEXT_PLAIN)
+                                .content(
+                                        Bodies.json(
+                                                "Type", "Notification", "SignatureVersion", "2")));
+
+        // THEN
+        response.andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void given_wrongRegionTopic_when_create_then_topicFieldError() throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+
+        // WHEN
+        var response = mvc.perform(owner.post("/api/v1/providers").content(sesBody("us-east-1")));
+
+        // THEN
+        response.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields[0].field").value("settings.topicArn"));
+    }
+
+    private static String sesBody(String topicRegion) {
+        return Bodies.json(
+                "type",
+                "AWS_SES",
+                "name",
+                "Amazon SES",
+                "fromEmail",
+                "hello@example.com",
+                "settings",
+                Map.of(
+                        "accessKeyId",
+                        "example-id",
+                        "secretAccessKey",
+                        "example-secret",
+                        "configurationSet",
+                        "outbox",
+                        "region",
+                        "eu-central-1",
+                        "topicArn",
+                        "arn:aws:sns:" + topicRegion + ":123456789012:outbox"));
+    }
+
+    @Test
     void given_brevoProviderWithoutApiKey_when_create_then_settingFieldError() throws Exception {
         // GIVEN
         Api.Session owner = api.setup("owner@example.com");

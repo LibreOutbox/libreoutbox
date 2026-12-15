@@ -44,15 +44,14 @@ public record CreateProviderRequest(
                 Integer maxSendsPerSecond,
         @Schema(
                         description =
-                                "Who tracks opens and clicks (default LIBREOUTBOX). PROVIDER is only"
-                                        + " allowed for types with engagementFeedback (Brevo):"
+                                "Who tracks opens and clicks (defaults to defaultTrackingSource of the type). PROVIDER is only"
+                                        + " allowed for types with engagementFeedback:"
                                         + " LibreOutbox then adds no pixel, keeps links unchanged"
                                         + " and records the opens and clicks the provider reports;"
                                         + " tracking must be enabled in the provider account. With"
                                         + " LIBREOUTBOX, opens and clicks the provider reports are"
-                                        + " ignored; turn the provider's own tracking off to avoid"
-                                        + " a second pixel and double-redirected links (Brevo"
-                                        + " offers no per-email switch)")
+                                        + " ignored. SES applies both switches automatically."
+                                        + " Brevo requires account-level configuration.")
                 TrackingSource trackingSource) {
 
     /** Hides secret settings. */
