@@ -98,8 +98,9 @@ public class ProviderTools implements McpToolSet {
                     "List the provider types this workspace can configure with the settings each"
                             + " one takes (name, whether required, whether secret) and whether the"
                             + " provider can track opens and clicks itself (engagementFeedback;"
-                            + " only then may a provider use trackingSource PROVIDER). Read it"
-                            + " before create_provider.",
+                            + " only then may a provider use trackingSource PROVIDER), with the"
+                            + " tracking source new providers of the type default to"
+                            + " (defaultTrackingSource). Read it before create_provider.",
             annotations =
                     @McpTool.McpAnnotations(
                             readOnlyHint = true,
@@ -120,10 +121,10 @@ public class ProviderTools implements McpToolSet {
                             + " and settings (secret settings such as API keys or the SMTP password"
                             + " are stored encrypted and never returned). The workspace's first"
                             + " provider becomes the default that all email is sent through."
-                            + " trackingSource LIBREOUTBOX (default) tracks opens and clicks with"
+                            + " The type supplies defaultTrackingSource. LIBREOUTBOX tracks with"
                             + " LibreOutbox's own links; PROVIDER relies on the provider. Only"
                             + " pass secrets the user gave you for this purpose, and test it with"
-                            + " send_provider_test.",
+                            + " send_provider_test. For feedback, issue the secret URL in the dashboard.",
             annotations =
                     @McpTool.McpAnnotations(
                             readOnlyHint = false,

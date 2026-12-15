@@ -51,6 +51,10 @@ public final class SettingsValidator {
             }
         }
 
+        if (violations.isEmpty()) {
+            violations.addAll(descriptor.validateSettings().apply(Map.copyOf(normalizedSettings)));
+        }
+
         return new Result(normalizedSettings, normalizedSecrets, violations);
     }
 

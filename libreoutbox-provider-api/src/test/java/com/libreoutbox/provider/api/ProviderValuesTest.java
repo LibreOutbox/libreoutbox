@@ -16,6 +16,52 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ProviderValuesTest {
 
+    @Test
+    void given_differentCallbacks_when_equals_then_onlyDataMatters() {
+        // GIVEN
+        var first =
+                new ProviderDescriptor(
+                        "TEST",
+                        "Test",
+                        List.of(),
+                        1,
+                        true,
+                        true,
+                        false,
+                        false,
+                        settings -> List.of());
+        var second = new ProviderDescriptor("TEST", "Test", List.of(), 1, true, true, false);
+        var email =
+                new OutboundEmail(
+                        "ref",
+                        "from",
+                        null,
+                        null,
+                        "to",
+                        "subject",
+                        "html",
+                        null,
+                        Map.of(),
+                        false,
+                        false,
+                        url -> true);
+        var copy =
+                new OutboundEmail(
+                        "ref", "from", null, null, "to", "subject", "html", null, Map.of());
+
+        // WHEN
+        boolean sameProvider = first.equals(second);
+        boolean sameEmail = email.equals(copy);
+
+        // THEN
+        assertThat(sameProvider).isTrue();
+        assertThat(sameEmail).isTrue();
+        assertThat(first).hasSameHashCodeAs(second);
+        assertThat(email).hasSameHashCodeAs(copy);
+        assertThat(first.toString()).isEqualTo(second.toString());
+        assertThat(email.toString()).isEqualTo(copy.toString());
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"smtp", "1SMTP", "", "A_VERY_LONG_PROVIDER_TYPE"})
     void given_invalidType_when_constructingDescriptor_then_rejected(String type) {

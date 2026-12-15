@@ -3,6 +3,7 @@
 
 package com.libreoutbox.providers.api.dto;
 
+import com.libreoutbox.providers.model.TrackingSource;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -19,4 +20,8 @@ public record ProviderTypeResponse(
                                 "Tracks opens and clicks itself and reports them; only then can a"
                                         + " provider use trackingSource PROVIDER")
                 boolean engagementFeedback,
+        @Schema(
+                        description =
+                                "Tracking source used when creating a provider without an explicit choice")
+                TrackingSource defaultTrackingSource,
         List<ProviderSettingResponse> settings) {}

@@ -10,6 +10,7 @@ import com.libreoutbox.messaging.model.AttemptOutcome;
 import com.libreoutbox.messaging.model.DeliveryOutcome;
 import com.libreoutbox.messaging.model.LaneBatch;
 import com.libreoutbox.messaging.model.MessageStatus;
+import com.libreoutbox.messaging.model.TrackingMode;
 import com.libreoutbox.messaging.policy.RetryPolicy;
 import com.libreoutbox.messaging.service.DeliveryPreparation.Prepared;
 import com.libreoutbox.messaging.service.DeliveryPreparation.Ready;
@@ -152,7 +153,7 @@ public class DeliveryBatchProcessor {
         return contentBuilder
                 .build(result.email(), ready.message(), tokens, urls)
                 .flatMap(built ->
-                        outbound(provider, ready.message(), built)
+                        outbound(provider, ready.message(), built, urls)
                                 .map(email -> new Pending(ready, built, email)));
     }
 
@@ -186,7 +187,7 @@ public class DeliveryBatchProcessor {
     }
 
     private static Optional<OutboundEmail> outbound(
-            EmailConnection provider, Message message, BuiltEmail built) {
+            EmailConnection provider, Message message, BuiltEmail built, WorkspaceEmailLinks urls) {
         try {
             return Optional.of(
                     OutboundEmail.from(
@@ -196,7 +197,10 @@ public class DeliveryBatchProcessor {
                             built.content().subject(),
                             built.html(),
                             built.text(),
-                            headers(message, provider, built)));
+                            headers(message, provider, built),
+                            message.getOpenTracking() == TrackingMode.PROVIDER,
+                            message.getClickTracking() == TrackingMode.PROVIDER,
+                            urls::isOwn));
         } catch (IllegalArgumentException exception) {
             log.info("Message {} could not be built: {}", message.getId(), exception.getMessage());
 
