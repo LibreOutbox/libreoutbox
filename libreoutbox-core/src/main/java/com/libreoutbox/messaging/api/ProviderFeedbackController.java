@@ -73,6 +73,10 @@ public class ProviderFeedbackController {
             responseCode = "429",
             description = "Too many calls for this provider",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(
+            responseCode = "503",
+            description = "Feedback verification temporarily unavailable",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @PreAuthorize("permitAll()")
     @PostMapping("/{token}")
     public FeedbackReceivedResponse receive(

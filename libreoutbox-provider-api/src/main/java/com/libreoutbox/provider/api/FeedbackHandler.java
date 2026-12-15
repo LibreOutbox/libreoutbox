@@ -11,10 +11,16 @@ import java.util.List;
  * rate; the handler additionally verifies the provider's own authenticity proof (signature, shared
  * token or basic auth) when the connection has one configured, and parses the body.
  *
- * <p>Handlers are pure functions of their input: they must not store anything, call the network or
+ * <p>Parsers are pure functions of their input: they must not store anything, call the network or
  * log the body (it contains addresses).
  */
 public interface FeedbackHandler {
+    /** Optional network verification and handshake before pure parsing, outside transactions. */
+    default List<FeedbackEvent> receive(EmailConnection connection, FeedbackRequest request)
+            throws FeedbackRejectedException {
+        return parse(connection, request);
+    }
+
     /**
      * Verifies and parses one webhook call. Events without a normalized meaning are skipped.
      *

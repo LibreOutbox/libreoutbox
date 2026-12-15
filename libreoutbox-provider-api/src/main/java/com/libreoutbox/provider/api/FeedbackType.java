@@ -17,6 +17,8 @@ public enum FeedbackType {
     COMPLAINED,
     /** The recipient unsubscribed through a provider-hosted mechanism. */
     UNSUBSCRIBED,
+    /** Terminal processing failure after acceptance, unrelated to recipient suppression. */
+    REJECTED,
     /** Delivery is temporarily delayed; the provider keeps retrying. */
     DEFERRED
 }

@@ -7,6 +7,7 @@ import com.libreoutbox.messaging.config.FeedbackProperties;
 import com.libreoutbox.messaging.entity.FeedbackInboxEntry;
 import com.libreoutbox.messaging.entity.Message;
 import com.libreoutbox.messaging.entity.ProviderFeedbackEvent;
+import com.libreoutbox.messaging.model.MessageStatus;
 import com.libreoutbox.messaging.repository.FeedbackInboxRepository;
 import com.libreoutbox.messaging.repository.MessageRepository;
 import com.libreoutbox.messaging.repository.ProviderFeedbackEventRepository;
@@ -134,7 +135,7 @@ public class FeedbackProcessor {
 
         Optional<Message> message = find(event);
 
-        if (message.isEmpty()) {
+        if (message.isEmpty() || message.get().getStatus() == MessageStatus.QUEUED) {
             retry(entry.get(), now);
 
             return;
@@ -174,27 +175,17 @@ public class FeedbackProcessor {
 
     private Optional<Message> find(ProviderFeedbackEvent event) {
         if (event.getMessageRef() != null) {
-            Optional<Message> byReference =
-                    messages.findLockedByIdAndWorkspaceId(
-                            event.getMessageRef(), event.getWorkspaceId());
-
-            if (byReference.isPresent()) {
-                return byReference;
-            }
+            return messages.findLockedByIdAndWorkspaceId(
+                            event.getMessageRef(), event.getWorkspaceId())
+                    .filter(message -> event.getProviderId().equals(message.getProviderId()));
         }
 
         if (event.getProviderMessageId() == null) {
             return Optional.empty();
         }
 
-        return messages
-                .findByWorkspaceIdAndProviderMessageId(
-                        event.getWorkspaceId(), event.getProviderMessageId())
-                .stream()
-                .findFirst()
-                .flatMap(found ->
-                        messages.findLockedByIdAndWorkspaceId(
-                                found.getId(), event.getWorkspaceId()));
+        return messages.findFirstByWorkspaceIdAndProviderIdAndProviderMessageId(
+                event.getWorkspaceId(), event.getProviderId(), event.getProviderMessageId());
     }
 
     private static Duration delay(int attempts) {
