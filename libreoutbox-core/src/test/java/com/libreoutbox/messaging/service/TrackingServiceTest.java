@@ -138,6 +138,21 @@ class TrackingServiceTest {
     }
 
     @Test
+    void given_sameProviderLinkWithDifferentQuery_when_applyClick_then_skipsRepeat() {
+        // GIVEN
+        Message message =
+                MessagingFixtures.trackedMessage(TrackingMode.NONE, TrackingMode.PROVIDER);
+        when(events.existsByMessageIdAndTypeAndUrl(message.getId(), MessageEventType.CLICKED, URL))
+                .thenReturn(true);
+
+        // WHEN
+        tracking.applyClick(message, URL + "?source=mobile#news", NOW, EventSource.PROVIDER);
+
+        // THEN
+        verifyNoInteractions(recorder, systemEvents, counters);
+    }
+
+    @Test
     void given_clickOnSecondLink_when_applied_then_eventIsRecordedButClickIsCountedOnce() {
         // GIVEN
         Message message =
