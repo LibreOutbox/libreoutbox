@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.1.0](https://github.com/LibreOutbox/libreoutbox/compare/v1.0.1...v1.1.0) (2026-12-16)
+
+
+### Features
+
+* **feedback:** record rejections after acceptance and scope feedback to its provider ([8537eab](https://github.com/LibreOutbox/libreoutbox/commit/8537eabdd271972bf1f33c2a053c6fb20872ced4))
+* **providers:** add the Amazon SES provider ([8537eab](https://github.com/LibreOutbox/libreoutbox/commit/8537eabdd271972bf1f33c2a053c6fb20872ced4))
+* **providers:** pass tracking choices to providers and let types default to provider tracking ([8537eab](https://github.com/LibreOutbox/libreoutbox/commit/8537eabdd271972bf1f33c2a053c6fb20872ced4))
+
+
+### Bug Fixes
+
+* **tracking:** count opens through Gmail and Yahoo image proxies as human opens ([8537eab](https://github.com/LibreOutbox/libreoutbox/commit/8537eabdd271972bf1f33c2a053c6fb20872ced4))
+
+
+### Dependencies and build
+
+* **deps:** bump com.icegreen:greenmail-junit5 from 2.1.16 to 2.1.17 ([#8](https://github.com/LibreOutbox/libreoutbox/issues/8)) ([041ef7b](https://github.com/LibreOutbox/libreoutbox/commit/041ef7bac0a51a01bd63065503f884137b8647db))
+
 ## [1.0.1](https://github.com/LibreOutbox/libreoutbox/compare/v1.0.0...v1.0.1) (2026-12-12)
 
 
