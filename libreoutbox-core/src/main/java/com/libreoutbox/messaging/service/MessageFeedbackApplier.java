@@ -83,6 +83,17 @@ public class MessageFeedbackApplier {
                                                         message.getWorkspaceId(), recipient));
                             });
             case UNSUBSCRIBED -> unsubscribes.unsubscribe(message, EventSource.PROVIDER);
+            case REJECTED ->
+                    once(
+                            message,
+                            MessageEventType.FAILED,
+                            at,
+                            () -> {
+                                // Submission was already counted. Keep its final status and
+                                // preview.
+                                message.recordProviderError("PROVIDER_REJECTED");
+                                systemEvents.record(EmailSystemEvents.FAILED, message);
+                            });
             case DEFERRED -> once(message, MessageEventType.DEFERRED, at, () -> {});
         }
     }
@@ -108,7 +119,7 @@ public class MessageFeedbackApplier {
                 MessageEventType.BOUNCED,
                 at,
                 () -> {
-                    message.markBounced(HARD_BOUNCE);
+                    message.recordProviderError(HARD_BOUNCE);
                     counters.count(
                             message.getWorkspaceId(),
                             message.getCampaignId(),

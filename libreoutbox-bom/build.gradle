@@ -17,6 +17,7 @@ dependencies {
         api project(':libreoutbox-provider-test-kit')
         api project(':libreoutbox-provider-smtp')
         api project(':libreoutbox-provider-console')
+        api project(':libreoutbox-provider-aws-ses')
         api project(':libreoutbox-provider-brevo')
         api project(':libreoutbox-core')
     }

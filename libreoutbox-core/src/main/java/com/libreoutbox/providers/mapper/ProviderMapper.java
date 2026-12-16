@@ -13,6 +13,7 @@ import com.libreoutbox.providers.api.dto.ProviderTypeResponse;
 import com.libreoutbox.providers.api.dto.SmtpSettingsResponse;
 import com.libreoutbox.providers.entity.Provider;
 import com.libreoutbox.providers.model.SmtpSecurity;
+import com.libreoutbox.providers.model.TrackingSource;
 import java.util.List;
 import java.util.Map;
 
@@ -66,6 +67,9 @@ public final class ProviderMapper {
                 descriptor.deliveryFeedback(),
                 provider.feedback().isPresent(),
                 descriptor.engagementFeedback(),
+                descriptor.defaultProviderTracking()
+                        ? TrackingSource.PROVIDER
+                        : TrackingSource.LIBREOUTBOX,
                 descriptor.settings().stream().map(ProviderMapper::toResponse).toList());
     }
 

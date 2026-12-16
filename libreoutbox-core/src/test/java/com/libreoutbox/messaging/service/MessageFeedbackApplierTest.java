@@ -4,6 +4,7 @@
 package com.libreoutbox.messaging.service;
 
 import static com.libreoutbox.messaging.service.MessagingFixtures.NOW;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
@@ -11,6 +12,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.contacts.service.SuppressionService;
@@ -18,6 +21,7 @@ import com.libreoutbox.messaging.entity.Message;
 import com.libreoutbox.messaging.model.CounterMetric;
 import com.libreoutbox.messaging.model.EventSource;
 import com.libreoutbox.messaging.model.MessageEventType;
+import com.libreoutbox.messaging.model.MessageStatus;
 import com.libreoutbox.messaging.model.TrackingMode;
 import com.libreoutbox.messaging.repository.MessageEventRepository;
 import com.libreoutbox.messaging.repository.MessageRepository;
@@ -48,6 +52,27 @@ class MessageFeedbackApplierTest {
                     unsubscribes,
                     mock(ContactService.class),
                     mock(SuppressionService.class));
+
+    @Test
+    void given_repeatedRejection_when_apply_then_recordsFailureOnceAndKeepsSentPreview() {
+        // GIVEN
+        Message message = MessagingFixtures.trackedMessage(TrackingMode.NONE, TrackingMode.NONE);
+        message.markSent("ses-id", NOW, 1);
+        when(events.existsByMessageIdAndType(message.getId(), MessageEventType.FAILED))
+                .thenReturn(false, true);
+
+        // WHEN
+        applier.apply(message, FeedbackType.REJECTED, null, null, false, NOW);
+        applier.apply(message, FeedbackType.REJECTED, null, null, false, NOW);
+
+        // THEN
+        assertThat(message.getStatus()).isEqualTo(MessageStatus.SENT);
+        assertThat(message.getRenderData()).isNotNull();
+        assertThat(message.getErrorCode()).isEqualTo("PROVIDER_REJECTED");
+        verify(recorder).record(message, MessageEventType.FAILED, NOW, EventSource.PROVIDER);
+        verify(systemEvents).record(EmailSystemEvents.FAILED, message);
+        verifyNoInteractions(counters);
+    }
 
     @Test
     void given_libreOutboxTracking_when_providerReportsOpenAndClick_then_bothAreIgnored() {

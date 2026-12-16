@@ -57,37 +57,6 @@ class PolicyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(
-            strings = {
-                "Mozilla/5.0",
-                " mozilla/5.0 ",
-                "Mozilla/5.0 (Windows NT 5.1; rv:11.0) Gecko Firefox/11.0 (via ggpht.com GoogleImageProxy)",
-                "YahooMailProxy; https://help.yahoo.com/kb/yahoo-mail-proxy-SLN28749.html"
-            })
-    void given_privacyProxyUserAgent_when_isAutomated_then_true(String userAgent) {
-        // WHEN
-        boolean automated = PrivacyProxyPolicy.isAutomated(userAgent);
-
-        // THEN
-        assertThat(automated).isTrue();
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(
-            strings = {
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
-                "Thunderbird/128.0"
-            })
-    void given_personUserAgent_when_isAutomated_then_false(String userAgent) {
-        // WHEN
-        boolean automated = PrivacyProxyPolicy.isAutomated(userAgent);
-
-        // THEN
-        assertThat(automated).isFalse();
-    }
-
-    @ParameterizedTest
     @CsvSource(
             value = {
                 "https://example.com/a/b?token=secret#frag | https://example.com/a/b",

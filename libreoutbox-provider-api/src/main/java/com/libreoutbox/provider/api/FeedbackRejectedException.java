@@ -11,6 +11,8 @@ public class FeedbackRejectedException extends Exception {
     public enum Reason {
         /** The provider's authenticity proof is missing or wrong. */
         UNAUTHENTICATED,
+        /** Verification could not complete, so the provider should retry. */
+        UNAVAILABLE,
         /** The body is not a valid webhook payload. */
         MALFORMED
     }

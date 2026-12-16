@@ -218,8 +218,8 @@ public class Message extends WorkspaceScopedEntity {
         finish(MessageStatus.CANCELLED, errorCode);
     }
 
-    /** Records a hard bounce reported by provider feedback after the message was sent. */
-    public void markBounced(String errorCode) {
+    /** Records an error reported by provider feedback after the message was sent. */
+    public void recordProviderError(String errorCode) {
         this.errorCode = errorCode;
     }
 

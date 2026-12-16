@@ -72,7 +72,7 @@ public class FeedbackIngestion {
      * @return the number of new events
      * @throws ApiException {@code NOT_FOUND} for an unknown token, {@code RATE_LIMITED}, {@code
      *     UNAUTHENTICATED} when the provider's authenticity proof fails, {@code BAD_REQUEST} for an
-     *     invalid body
+     *     invalid body, or {@code SERVICE_UNAVAILABLE} for temporary verification failures
      */
     public int ingest(String token, FeedbackRequest request) {
         FeedbackTarget target =
@@ -94,12 +94,18 @@ public class FeedbackIngestion {
 
     private static List<FeedbackEvent> parse(FeedbackTarget target, FeedbackRequest request) {
         try {
-            return target.handler().parse(target.provider(), request);
+            return target.handler().receive(target.provider(), request);
         } catch (FeedbackRejectedException exception) {
             log.info(
                     "Provider webhook rejected for provider {}: {}",
                     target.provider().id(),
                     exception.reason());
+
+            if (exception.reason() == FeedbackRejectedException.Reason.UNAVAILABLE) {
+                throw new ApiException(
+                        ErrorCode.SERVICE_UNAVAILABLE,
+                        "Feedback verification temporarily unavailable.");
+            }
 
             throw exception.reason() == FeedbackRejectedException.Reason.UNAUTHENTICATED
                     ? new ApiException(
@@ -117,6 +123,7 @@ public class FeedbackIngestion {
             Set<String> seen =
                     new HashSet<>(
                             events.findStoredEventIds(
+                                    provider.workspaceId(),
                                     provider.id(),
                                     parsed.stream().map(FeedbackEvent::eventId).toList()));
             Instant now = clock.instant();

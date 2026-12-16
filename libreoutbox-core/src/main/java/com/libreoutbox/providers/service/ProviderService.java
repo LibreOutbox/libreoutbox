@@ -252,13 +252,15 @@ public class ProviderService {
     }
 
     /**
-     * The requested tracking source (default {@code LIBREOUTBOX}); {@code PROVIDER} requires a type
-     * that reports opens and clicks.
+     * The requested tracking source (defaults to the type preference); {@code PROVIDER} requires a
+     * type that reports opens and clicks.
      */
     private static TrackingSource trackingSource(
             ProviderDescriptor descriptor, TrackingSource requested) {
         if (requested == null) {
-            return TrackingSource.LIBREOUTBOX;
+            return descriptor.defaultProviderTracking()
+                    ? TrackingSource.PROVIDER
+                    : TrackingSource.LIBREOUTBOX;
         }
 
         if (requested == TrackingSource.PROVIDER && !descriptor.engagementFeedback()) {

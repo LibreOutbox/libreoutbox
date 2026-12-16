@@ -49,7 +49,9 @@ public interface MessageRepository
             UUID workspaceId, Collection<String> idempotencyKeys);
 
     /** The message a provider's feedback refers to by the id returned on submission. */
-    List<Message> findByWorkspaceIdAndProviderMessageId(UUID workspaceId, String providerMessageId);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Message> findFirstByWorkspaceIdAndProviderIdAndProviderMessageId(
+            UUID workspaceId, UUID providerId, String providerMessageId);
 
     /**
      * Cancels a campaign's queued messages whose queue entries were removed; claimed ones (still in

@@ -9,6 +9,7 @@ dependencies {
     implementation project(':libreoutbox-core')
     // Every provider module; each registers itself through Spring Boot auto-configuration.
     implementation project(':libreoutbox-provider-smtp')
+    implementation project(':libreoutbox-provider-aws-ses')
     implementation project(':libreoutbox-provider-brevo')
     implementation project(':libreoutbox-provider-console')
     runtimeOnly libs.postgresql

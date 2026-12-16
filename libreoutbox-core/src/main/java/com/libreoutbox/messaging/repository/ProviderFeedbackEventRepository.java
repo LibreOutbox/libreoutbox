@@ -15,7 +15,7 @@ public interface ProviderFeedbackEventRepository
         extends JpaRepository<ProviderFeedbackEvent, UUID> {
     /** The provider event ids among {@code eventIds} that are stored already (redeliveries). */
     @Query(
-            "select e.providerEventId from ProviderFeedbackEvent e where e.providerId = :providerId"
+            "select e.providerEventId from ProviderFeedbackEvent e where e.workspaceId = :workspaceId and e.providerId = :providerId"
                     + " and e.providerEventId in :eventIds")
-    List<String> findStoredEventIds(UUID providerId, Collection<String> eventIds);
+    List<String> findStoredEventIds(UUID workspaceId, UUID providerId, Collection<String> eventIds);
 }

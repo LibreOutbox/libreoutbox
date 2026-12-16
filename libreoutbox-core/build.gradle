@@ -46,6 +46,7 @@ dependencies {
     testImplementation project(':libreoutbox-provider-test-kit')
     testImplementation project(':libreoutbox-provider-smtp')
     testImplementation project(':libreoutbox-provider-console')
+    testImplementation project(':libreoutbox-provider-aws-ses')
     testImplementation project(':libreoutbox-provider-brevo')
     testImplementation libs.wiremock
     testCompileOnly libs.lombok
