@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/LibreOutbox/libreoutbox/compare/v1.1.1...v2.0.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** the OAuth endpoints moved from /api/oauth/* to /mcp/oauth/*, and the default issuer is now the MCP URL instead of the public URL. Connected MCP clients must reconnect, and reverse proxies must also forward /mcp/*.
+
+### Features
+
+* **mcp:** serve MCP OAuth and discovery below /mcp and add libreoutbox.mcp.url ([#16](https://github.com/LibreOutbox/libreoutbox/issues/16)) ([d73c00f](https://github.com/LibreOutbox/libreoutbox/commit/d73c00f2f04714fabb269bdff1e68ade0bceaa58))
+
+
+### Dependencies and build
+
+* **deps:** bump gradle-wrapper from 9.9.3 to 9.9.4 ([#15](https://github.com/LibreOutbox/libreoutbox/issues/15)) ([4b216ed](https://github.com/LibreOutbox/libreoutbox/commit/4b216ed3dfb2cbb3174a190917ca7af85fce20eb))
+
 ## [1.1.1](https://github.com/LibreOutbox/libreoutbox/compare/v1.1.0...v1.1.1) (2026-12-16)
 
 
