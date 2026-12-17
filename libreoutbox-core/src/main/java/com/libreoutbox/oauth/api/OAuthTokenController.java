@@ -27,19 +27,23 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.util.UriUtils;
 
 /**
  * The token endpoint (RFC 6749 section 3.2) and the revocation endpoint (RFC 7009). Clients are
  * public: they identify with {@code client_id} (in the body or as the HTTP Basic user name) and
- * prove possession of the code with PKCE; secrets are ignored.
+ * prove possession of the code with PKCE; secrets are ignored. Served below the MCP area ({@code
+ * /mcp/oauth/...}): a plain {@code @Controller}, so the central {@code /api} prefix (for
+ * {@code @RestController}s) does not apply.
  */
 @Tag(name = "OAuth authorization server")
-@RestController
+@Controller
+@ResponseBody
 @ConditionalOnNodeRole(NodeRole.API)
 @ConditionalOnBooleanProperty(name = "libreoutbox.oauth.enabled", matchIfMissing = true)
 @RequiredArgsConstructor
@@ -73,7 +77,7 @@ public class OAuthTokenController {
             content = @Content(schema = @Schema(implementation = OAuthErrorResponse.class)))
     @PreAuthorize("permitAll()")
     @PostMapping(
-            path = OAuthEndpoints.TOKEN,
+            path = OAuthEndpoints.TOKEN_PATH,
             consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<TokenResponse> token(
@@ -117,7 +121,7 @@ public class OAuthTokenController {
             content = @Content(schema = @Schema(implementation = OAuthErrorResponse.class)))
     @PreAuthorize("permitAll()")
     @PostMapping(
-            path = OAuthEndpoints.REVOKE,
+            path = OAuthEndpoints.REVOKE_PATH,
             consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
     public ResponseEntity<Void> revoke(
             @RequestParam(required = false) String token,

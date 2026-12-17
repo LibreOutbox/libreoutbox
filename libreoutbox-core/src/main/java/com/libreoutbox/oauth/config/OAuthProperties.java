@@ -20,8 +20,10 @@ import org.springframework.validation.annotation.Validated;
  * @param enabled serve the embedded authorization server (discovery, authorization, token, and
  *     revocation endpoints); a private edition with its own authorization server turns it off and
  *     provides an {@code AccessTokenResolver}
- * @param issuer the issuer identifier; empty means {@code libreoutbox.public-url}. It must be the
- *     exact public origin clients reach (no trailing slash), because clients compare it literally
+ * @param issuer the issuer identifier; empty means the MCP URL ({@code libreoutbox.mcp.url}, or
+ *     {@code libreoutbox.public-url} followed by {@code /mcp}), below which the authorization
+ *     server's endpoints are served. Clients compare it literally and find its metadata from it
+ *     (RFC 8414), so set it only when clients reach the MCP URL under another name
  * @param consentUrl the dashboard page that signs the user in and shows the consent screen; the
  *     authorization endpoint redirects there with {@code ?request=<handle>} (or {@code ?error=})
  * @param accessTokenTtl lifetime of access tokens (opaque values stored as hashes); revocation

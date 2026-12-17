@@ -26,10 +26,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
- * Discovery document of the embedded authorization server: the metadata at {@code
- * /.well-known/oauth-authorization-server} (RFC 8414, outside {@code /api} because the RFC derives
- * the path from the issuer). Clients identify themselves only with client ID metadata documents, so
- * the metadata advertises {@code client_id_metadata_document_supported} and no {@code
+ * Discovery document of the embedded authorization server (RFC 8414), served where clients derive
+ * it from the issuer: {@code /mcp/.well-known/oauth-authorization-server} for a host that maps its
+ * paths below {@code /mcp}, and {@code /.well-known/oauth-authorization-server/mcp} (and, for
+ * clients that only probe the root, {@code /.well-known/oauth-authorization-server}) when MCP
+ * shares the API's host. Clients identify themselves only with client ID metadata documents, so the
+ * metadata advertises {@code client_id_metadata_document_supported} and no {@code
  * registration_endpoint}. Access tokens are opaque and signed by nobody, so there is no {@code
  * jwks_uri} (optional in RFC 8414). A plain {@code @Controller}, so the central {@code /api} prefix
  * (for {@code @RestController}s) does not apply to the well-known path.
@@ -49,7 +51,16 @@ public class AuthorizationServerMetadataController {
     @Operation(summary = "Authorization server metadata (RFC 8414)")
     @ApiResponse(responseCode = "200", description = "The metadata")
     @PreAuthorize("permitAll()")
-    @GetMapping(path = OAuthEndpoints.METADATA, produces = MediaType.APPLICATION_JSON_VALUE)
+    // Below /mcp for a host that maps its paths there (an issuer without a path), at the
+    // path-inserted location of an issuer ending in /mcp, and at the root for clients that only
+    // probe it.
+    @GetMapping(
+            path = {
+                OAuthEndpoints.MCP_METADATA_PATH,
+                OAuthEndpoints.INSERTED_METADATA_PATH,
+                OAuthEndpoints.METADATA
+            },
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<AuthorizationServerMetadataResponse> metadata() {
         return ResponseEntity.ok().cacheControl(CACHE).body(document());
     }

@@ -17,6 +17,7 @@ import com.libreoutbox.common.security.LibreOutboxPrincipal;
 import com.libreoutbox.common.security.Permission;
 import com.libreoutbox.common.security.PrincipalAuthentication;
 import com.libreoutbox.mcp.config.McpResource;
+import com.libreoutbox.mcp.config.McpTestProperties;
 import com.libreoutbox.mcp.model.McpConnection;
 import com.libreoutbox.spi.oauth.AccessTokenGrant;
 import com.libreoutbox.spi.oauth.AccessTokenResolver;
@@ -46,7 +47,9 @@ class McpAuthenticationFilterTest {
     private final FilterChain chain = mock(FilterChain.class);
     private final McpAuthenticationFilter filter =
             new McpAuthenticationFilter(
-                    () -> resolver, new McpResource(properties()), mock(ErrorResponses.class));
+                    () -> resolver,
+                    new McpResource(properties(), McpTestProperties.defaults()),
+                    mock(ErrorResponses.class));
 
     @AfterEach
     void clearContext() {

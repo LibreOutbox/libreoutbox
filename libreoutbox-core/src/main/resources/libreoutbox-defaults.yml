@@ -107,7 +107,8 @@ flowable:
     enabled: false
 
 # Operational endpoints live under /internal (health: /internal/health, metrics: /internal/metrics). The
-# documented reverse proxy forwards only /api/**, /.well-known/** and /mcp, so they stay on the internal network.
+# documented reverse proxy forwards only /api/**, /mcp, /mcp/** and /.well-known/**, so they stay on the internal
+# network.
 #
 # Observability: tracing is always on (trace ids in logs and error responses), but nothing is exported
 # until an OTLP endpoint is configured, normally with the standard OpenTelemetry variables

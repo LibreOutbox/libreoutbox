@@ -28,8 +28,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
  * Protected resource metadata of the MCP server (RFC 9728), which MCP clients read to find the
- * authorization server, and the OpenAI apps domain verification token. Served at the path-inserted
- * location for {@code /mcp} and at the root, outside {@code /api} as the RFC requires (a plain
+ * authorization server, and the OpenAI apps domain verification token: below {@code /mcp} for a
+ * host that maps its paths there, and at the root when MCP shares the API's host (a plain
  * {@code @Controller}, so the central {@code /api} prefix does not apply). Scopes are every
  * permission that can be delegated; the consent screen lets the user grant fewer.
  */
@@ -44,8 +44,11 @@ public class ProtectedResourceMetadataController {
             CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic();
 
     /** Domain verification of the OpenAI apps platform (ChatGPT connector directory). */
-    public static final String OPENAI_APPS_CHALLENGE_PATH =
+    public static final String OPENAI_APPS_CHALLENGE =
             ApiPaths.WELL_KNOWN + "/openai-apps-challenge";
+
+    /** The token below {@link ApiPaths#MCP}, for a host that maps its paths there. */
+    public static final String MCP_OPENAI_APPS_CHALLENGE = ApiPaths.MCP + OPENAI_APPS_CHALLENGE;
 
     private final McpResource resource;
     private final McpProperties properties;
@@ -55,7 +58,11 @@ public class ProtectedResourceMetadataController {
     @ApiResponse(responseCode = "200", description = "The metadata")
     @PreAuthorize("permitAll()")
     @GetMapping(
-            path = {McpResource.METADATA_PATH, McpResource.ROOT_METADATA_PATH},
+            path = {
+                McpResource.MCP_METADATA_PATH,
+                McpResource.INSERTED_METADATA_PATH,
+                McpResource.METADATA
+            },
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ProtectedResourceMetadataResponse> metadata() {
         return ResponseEntity.ok()
@@ -80,7 +87,9 @@ public class ProtectedResourceMetadataController {
     @ApiResponse(responseCode = "200", description = "The token")
     @ApiResponse(responseCode = "404", description = "No token is configured")
     @PreAuthorize("permitAll()")
-    @GetMapping(path = OPENAI_APPS_CHALLENGE_PATH, produces = MediaType.TEXT_PLAIN_VALUE)
+    @GetMapping(
+            path = {MCP_OPENAI_APPS_CHALLENGE, OPENAI_APPS_CHALLENGE},
+            produces = MediaType.TEXT_PLAIN_VALUE)
     public ResponseEntity<String> openaiAppsChallenge() {
         if (!McpProperties.isSet(properties.openaiAppsChallenge())) {
             return ResponseEntity.notFound().build();

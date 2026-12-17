@@ -3,6 +3,7 @@
 
 package com.libreoutbox.mcp.config;
 
+import com.libreoutbox.common.config.LibreOutboxProperties;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -25,6 +26,12 @@ import org.springframework.validation.annotation.Validated;
  * protected resource metadata (RFC 9728). Every URL must use HTTPS.
  *
  * @param enabled serve the MCP endpoint on {@code api} nodes
+ * @param url the public URL of the MCP server, which users paste into their MCP client and access
+ *     tokens are bound to (the protected resource, RFC 8707 and RFC 9728). It is also the base of
+ *     the embedded authorization server ({@code <url>/oauth/...}) and its default issuer. Empty
+ *     means {@code libreoutbox.public-url} followed by {@code /mcp}, so MCP shares the API's host.
+ *     Set it to serve MCP from its own host, such as {@code https://mcp.example.com}, whose reverse
+ *     proxy prefixes every path with {@code /mcp}: everything MCP clients use lives there
  * @param allowedOrigins browser origins allowed to call the endpoint (for example an MCP
  *     inspector); requests with any other {@code Origin} header are refused, as the MCP transport
  *     specification requires against DNS rebinding. Server-side clients send no Origin
@@ -46,6 +53,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "libreoutbox.mcp")
 public record McpProperties(
         @DefaultValue("true") boolean enabled,
+        @Pattern(regexp = OPTIONAL_HTTP_URL) String url,
         @DefaultValue List<String> allowedOrigins,
         @DefaultValue("300") @Min(1) @Max(100000) int requestsPerMinute,
         @DefaultValue("PT15M") @NotNull Duration confirmationTtl,
@@ -59,6 +67,9 @@ public record McpProperties(
 
     /** Empty or an absolute HTTPS URL without whitespace. */
     static final String HTTPS_URL = "^(https://[^\\s]{1,1000})?$";
+
+    /** Empty or an absolute http(s) URL without query or fragment. */
+    static final String OPTIONAL_HTTP_URL = "^(" + LibreOutboxProperties.ABSOLUTE_HTTP_URL + ")?$";
 
     /** Whether an optional setting has a value. */
     public static boolean isSet(String value) {

@@ -76,6 +76,7 @@ class CampaignLaunchConfirmationsTest {
                         templates,
                         new McpProperties(
                                 true,
+                                null,
                                 List.of(),
                                 300,
                                 Duration.ofMinutes(15),

@@ -18,6 +18,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
@@ -36,7 +37,10 @@ class OpenApiConfiguration {
 
     private static final PathPatternParser PATTERNS = new PathPatternParser();
     private static final List<PathPattern> PUBLIC_PATHS =
-            Arrays.stream(SecurityConfiguration.PUBLIC_API_PATHS).map(PATTERNS::parse).toList();
+            Stream.of(SecurityConfiguration.PUBLIC_API_PATHS, SecurityConfiguration.OAUTH_PATHS)
+                    .flatMap(Arrays::stream)
+                    .map(PATTERNS::parse)
+                    .toList();
 
     /**
      * Documents the failures that can happen on every operation in the shared error shape: 401 and

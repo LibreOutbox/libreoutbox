@@ -17,6 +17,8 @@ import com.libreoutbox.support.OAuthClientFlow;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The complete MCP client journey: discovery, a client ID metadata document client, authorization
@@ -33,20 +35,20 @@ class McpOAuthFlowIntegrationTest extends IntegrationTest {
 
         // WHEN
         var resource = mvc.perform(get("/.well-known/oauth-protected-resource/mcp"));
-        var server = mvc.perform(get("/.well-known/oauth-authorization-server"));
+        var server = mvc.perform(get("/.well-known/oauth-authorization-server/mcp"));
 
         // THEN
         resource.andExpect(status().isOk())
                 .andExpect(jsonPath("$.resource").value(OAuthClientFlow.RESOURCE))
-                .andExpect(jsonPath("$.authorization_servers[0]").value("http://localhost:3000"))
+                .andExpect(jsonPath("$.authorization_servers[0]").value(OAuthClientFlow.RESOURCE))
                 .andExpect(jsonPath("$.scopes_supported").value(hasItem("contacts:read")))
                 .andExpect(jsonPath("$.resource_name").value("LibreOutbox"))
                 .andExpect(jsonPath("$.resource_policy_uri").doesNotExist());
         server.andExpect(status().isOk())
-                .andExpect(jsonPath("$.issuer").value("http://localhost:3000"))
+                .andExpect(jsonPath("$.issuer").value(OAuthClientFlow.RESOURCE))
                 .andExpect(
                         jsonPath("$.authorization_endpoint")
-                                .value("http://localhost:3000/api/oauth/authorize"))
+                                .value("http://localhost:3000/mcp/oauth/authorize"))
                 .andExpect(jsonPath("$.registration_endpoint").doesNotExist())
                 .andExpect(jsonPath("$.code_challenge_methods_supported[0]").value("S256"))
                 .andExpect(jsonPath("$.token_endpoint_auth_methods_supported[0]").value("none"))
@@ -54,6 +56,41 @@ class McpOAuthFlowIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.client_id_metadata_document_supported").value(true))
                 .andExpect(jsonPath("$.jwks_uri").doesNotExist());
         mvc.perform(get("/.well-known/openai-apps-challenge")).andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/.well-known/oauth-protected-resource",
+                "/.well-known/oauth-protected-resource/mcp",
+                "/mcp/.well-known/oauth-protected-resource",
+                "/.well-known/oauth-authorization-server",
+                "/.well-known/oauth-authorization-server/mcp",
+                "/mcp/.well-known/oauth-authorization-server"
+            })
+    void given_installation_when_discoveryDocumentIsReadAtAnyLocation_then_servedWithoutCredentials(
+            String path) throws Exception {
+        // GIVEN
+        api.setup("owner@example.com");
+
+        // WHEN
+        var result = mvc.perform(get(path));
+
+        // THEN
+        result.andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/oauth/authorize", "/api/oauth/token", "/api/oauth/revoke"})
+    void given_formerOAuthPath_when_requested_then_notServed(String path) throws Exception {
+        // GIVEN
+        api.setup("owner@example.com");
+
+        // WHEN
+        var result = mvc.perform(get(path));
+
+        // THEN
+        assertThat(result.andReturn().getResponse().getStatus()).isIn(401, 403, 404);
     }
 
     @Test
@@ -98,7 +135,7 @@ class McpOAuthFlowIntegrationTest extends IntegrationTest {
         assertThat(redirect).startsWith(OAuthClientFlow.REDIRECT_URI + "?code=loac_");
         assertThat(OAuthClientFlow.query(redirect, "state")).isEqualTo("state-1");
         assertThat(OAuthClientFlow.query(redirect, "iss"))
-                .isEqualTo("http%3A%2F%2Flocalhost%3A3000");
+                .isEqualTo("http%3A%2F%2Flocalhost%3A3000%2Fmcp");
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.libreoutbox.common.security.Role;
 import com.libreoutbox.common.security.WorkspaceRoleLookup;
 import com.libreoutbox.common.web.FixedWindowRateLimiter;
 import com.libreoutbox.mcp.config.McpResource;
+import com.libreoutbox.mcp.config.McpTestProperties;
 import com.libreoutbox.mcp.model.McpConnection;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -37,7 +38,7 @@ class McpRequestFilterTest {
                     new FixedWindowRateLimiter(10, Duration.ofMinutes(1), 10, Clock.systemUTC()),
                     () -> Map.of("create_contact", Set.of(Permission.CONTACTS_WRITE)),
                     roles,
-                    new McpResource(properties()),
+                    new McpResource(properties(), McpTestProperties.defaults()),
                     mock(ErrorResponses.class),
                     1024);
 
@@ -107,7 +108,7 @@ class McpRequestFilterTest {
     @Test
     void given_resource_when_buildingChallenges_then_metadataUrlIsNamed() {
         // GIVEN
-        McpResource resource = new McpResource(properties());
+        McpResource resource = new McpResource(properties(), McpTestProperties.defaults());
 
         // WHEN
         String challenge = resource.insufficientScopeChallenge("contacts:write");
