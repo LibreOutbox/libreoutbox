@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/LibreOutbox/libreoutbox/compare/v1.1.0...v1.1.1) (2026-12-16)
+
+
+### Dependencies and build
+
+* **deps:** bump software.amazon.awssdk:bom from 2.59.16 to 2.60.2 ([#12](https://github.com/LibreOutbox/libreoutbox/issues/12)) ([7cd8379](https://github.com/LibreOutbox/libreoutbox/commit/7cd83796098d483c11789f4610be9107926fa4e5))
+
 ## [1.1.0](https://github.com/LibreOutbox/libreoutbox/compare/v1.0.1...v1.1.0) (2026-12-16)
 
 
