@@ -43,7 +43,7 @@ class McpSecurityIntegrationTest extends IntegrationTest {
         api.setup("owner@example.com");
         String clientId = oauth.metadataDocumentClient();
         var request =
-                get("/api/oauth/authorize")
+                get("/mcp/oauth/authorize")
                         .param("response_type", "code")
                         .param("client_id", clientId)
                         .param("redirect_uri", OAuthClientFlow.REDIRECT_URI)
@@ -77,7 +77,7 @@ class McpSecurityIntegrationTest extends IntegrationTest {
         // WHEN
         var result =
                 mvc.perform(
-                        get("/api/oauth/authorize")
+                        get("/mcp/oauth/authorize")
                                 .param("response_type", "code")
                                 .param("client_id", clientId)
                                 .param("redirect_uri", "https://attacker.example.net/cb")
@@ -103,7 +103,7 @@ class McpSecurityIntegrationTest extends IntegrationTest {
         // WHEN
         var result =
                 mvc.perform(
-                        get("/api/oauth/authorize")
+                        get("/mcp/oauth/authorize")
                                 .param("response_type", "code")
                                 .param("client_id", clientId)
                                 .param("redirect_uri", OAuthClientFlow.REDIRECT_URI)

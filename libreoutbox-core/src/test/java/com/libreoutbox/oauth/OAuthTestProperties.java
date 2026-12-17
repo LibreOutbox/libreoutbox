@@ -4,6 +4,8 @@
 package com.libreoutbox.oauth;
 
 import com.libreoutbox.common.config.LibreOutboxProperties;
+import com.libreoutbox.mcp.config.McpResource;
+import com.libreoutbox.mcp.config.McpTestProperties;
 import com.libreoutbox.oauth.config.OAuthEndpoints;
 import com.libreoutbox.oauth.config.OAuthProperties;
 import java.time.Duration;
@@ -47,6 +49,7 @@ public final class OAuthTestProperties {
     }
 
     public static OAuthEndpoints endpoints() {
-        return new OAuthEndpoints(defaults(), libreOutbox());
+        return new OAuthEndpoints(
+                defaults(), new McpResource(libreOutbox(), McpTestProperties.defaults()));
     }
 }

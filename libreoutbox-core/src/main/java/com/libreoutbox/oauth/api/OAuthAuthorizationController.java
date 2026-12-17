@@ -23,14 +23,20 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseBody;
 
-/** The OAuth authorization endpoint (RFC 6749 section 3.1) of the embedded server. */
+/**
+ * The OAuth authorization endpoint (RFC 6749 section 3.1) of the embedded server, below the MCP
+ * area ({@code /mcp/oauth/authorize}): a plain {@code @Controller}, so the central {@code /api}
+ * prefix (for {@code @RestController}s) does not apply.
+ */
 @Tag(name = "OAuth authorization server")
-@RestController
+@Controller
+@ResponseBody
 @ConditionalOnNodeRole(NodeRole.API)
 @ConditionalOnBooleanProperty(name = "libreoutbox.oauth.enabled", matchIfMissing = true)
 @RequiredArgsConstructor
@@ -49,7 +55,7 @@ public class OAuthAuthorizationController {
     @ApiResponse(responseCode = "302", description = "Redirect to the consent page or the client")
     @ApiResponse(responseCode = "429", description = "Too many requests from this address")
     @PreAuthorize("permitAll()")
-    @GetMapping(OAuthEndpoints.AUTHORIZE)
+    @GetMapping(OAuthEndpoints.AUTHORIZE_PATH)
     public ResponseEntity<Void> authorize(
             @Parameter(description = "Must be code")
                     @RequestParam(name = "response_type", required = false)

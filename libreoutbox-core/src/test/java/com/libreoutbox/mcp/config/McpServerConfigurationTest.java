@@ -54,6 +54,7 @@ class McpServerConfigurationTest {
     private static McpProperties properties(String websiteUrl, String iconUrl) {
         return new McpProperties(
                 true,
+                null,
                 List.of(),
                 300,
                 Duration.ofMinutes(15),

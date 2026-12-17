@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.libreoutbox.common.config.LibreOutboxProperties;
 import com.libreoutbox.mcp.config.McpProperties;
 import com.libreoutbox.mcp.config.McpResource;
+import com.libreoutbox.mcp.config.McpTestProperties;
 import com.libreoutbox.spi.oauth.AccessTokenResolver;
 import java.time.Duration;
 import java.util.List;
@@ -70,12 +71,13 @@ class ProtectedResourceMetadataControllerTest {
 
     private ProtectedResourceMetadataController controller(McpProperties properties) {
         return new ProtectedResourceMetadataController(
-                new McpResource(libreOutbox()), properties, tokens);
+                new McpResource(libreOutbox(), McpTestProperties.defaults()), properties, tokens);
     }
 
     private static McpProperties listing(String privacyPolicyUrl, String challenge) {
         return new McpProperties(
                 true,
+                null,
                 List.of(),
                 300,
                 Duration.ofMinutes(15),

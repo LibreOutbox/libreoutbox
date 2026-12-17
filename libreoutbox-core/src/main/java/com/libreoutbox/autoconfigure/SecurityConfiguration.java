@@ -97,20 +97,26 @@ class SecurityConfiguration {
         "/api/v1/invitations/lookup",
         "/api/u/**",
         "/api/t/**",
-        "/api/v1/provider-feedback/**",
-        "/api/oauth/authorize",
-        "/api/oauth/token",
-        "/api/oauth/revoke"
+        "/api/v1/provider-feedback/**"
+    };
+
+    /** The embedded OAuth authorization server's endpoints, below the MCP area; public. */
+    static final String[] OAUTH_PATHS = {
+        "/mcp/oauth/authorize", "/mcp/oauth/token", "/mcp/oauth/revoke"
     };
 
     /**
-     * OAuth discovery documents (RFC 8414, RFC 9728) and the OpenAI apps domain verification token;
-     * public by definition.
+     * OAuth discovery documents (RFC 8414, RFC 9728) and the OpenAI apps domain verification token,
+     * below the MCP area and at the root; public by definition.
      */
     static final String[] WELL_KNOWN_PATHS = {
+        "/mcp/.well-known/oauth-authorization-server",
+        "/mcp/.well-known/oauth-protected-resource",
+        "/mcp/.well-known/openai-apps-challenge",
         "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-authorization-server/mcp",
         "/.well-known/oauth-protected-resource",
-        "/.well-known/oauth-protected-resource/**",
+        "/.well-known/oauth-protected-resource/mcp",
         "/.well-known/openai-apps-challenge"
     };
 
@@ -119,20 +125,20 @@ class SecurityConfiguration {
      * cookies (only bearer credentials), so none of them needs a CSRF token.
      */
     private static final String[] NON_COOKIE_PATHS = {
-        "/api/oauth/token", "/api/oauth/revoke", ApiPaths.MCP
+        "/mcp/oauth/token", "/mcp/oauth/revoke", ApiPaths.MCP
     };
 
     /** Called by MCP clients from browsers (inspectors): any origin, never with credentials. */
     private static final String[] OAUTH_CORS_PATHS = {
-        "/.well-known/**", "/api/oauth/token", "/api/oauth/revoke"
+        "/.well-known/**", "/mcp/.well-known/**", "/mcp/oauth/token", "/mcp/oauth/revoke"
     };
 
     /**
      * Operational endpoints for the internal network: health and info for probes, metrics for
      * monitoring, the OpenAPI document and Swagger UI. A reverse proxy exposes only {@code
-     * /api/**}, {@code /mcp} and {@code /.well-known/**}, so these are never reachable from the
-     * internet in the documented deployment; operators who publish the container port directly can
-     * move them to a separate port with {@code management.server.port}.
+     * /api/**}, {@code /mcp}, {@code /mcp/**} and {@code /.well-known/**}, so these are never
+     * reachable from the internet in the documented deployment; operators who publish the container
+     * port directly can move them to a separate port with {@code management.server.port}.
      */
     static final String[] INTERNAL_PATHS = {"/internal/**", "/error"};
 
@@ -225,6 +231,8 @@ class SecurityConfiguration {
                                                 request, response, accessDeniedCode(exception))))
                 .authorizeHttpRequests(requests ->
                         requests.requestMatchers(PUBLIC_API_PATHS)
+                                .permitAll()
+                                .requestMatchers(OAUTH_PATHS)
                                 .permitAll()
                                 .requestMatchers(INTERNAL_PATHS)
                                 .permitAll()

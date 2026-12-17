@@ -9,9 +9,13 @@
 #
 # Put a TLS-terminating reverse proxy (Caddy, Traefik, nginx) in front of both services and serve the
 # dashboard and the API from the same site (for example app.example.com and api.example.com), because
-# the session cookie is SameSite=Lax. Forward only /api/*, /mcp and /.well-known/* to LibreOutbox;
-# /internal/* (health, metrics, OpenAPI) stays internal. The renderer has no published port and sits on
-# an internal network without internet access that only LibreOutbox can reach.
+# the session cookie is SameSite=Lax. Forward only /api/*, /mcp, /mcp/* and /.well-known/* to
+# LibreOutbox; /internal/* (health, metrics, OpenAPI) stays internal. To serve MCP from its own host
+# instead (for example https://mcp.example.com), set LIBREOUTBOX_MCP_URL to that URL (and the
+# dashboard's LIBREOUTBOX_MCP_URL too) and have the proxy prefix every path of that host with /mcp.
+#
+# The renderer has no published port and sits on an internal network without internet access that
+# only LibreOutbox can reach.
 services:
   libreoutbox:
     image: ghcr.io/libreoutbox/libreoutbox:${LIBREOUTBOX_VERSION:?set LIBREOUTBOX_VERSION}

@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.libreoutbox.common.json.Json;
+import com.libreoutbox.mcp.config.McpResource;
 import com.libreoutbox.oauth.entity.OAuthClient;
 import com.libreoutbox.oauth.repository.OAuthClientRepository;
 import java.net.URI;
@@ -36,11 +37,17 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RequiredArgsConstructor
 public class OAuthClientFlow {
     public static final String REDIRECT_URI = "https://client.example.com/callback";
+
+    /**
+     * The MCP resource of the default test settings; {@link McpResource} has the configured one.
+     */
     public static final String RESOURCE = "http://localhost:3000/mcp";
+
     public static final String VERIFIER = "verifier-0123456789-0123456789-0123456789-abcdefgh";
 
     private final MockMvc mvc;
     private final OAuthClientRepository clients;
+    private final McpResource resource;
     private final Clock clock;
 
     /**
@@ -62,7 +69,7 @@ public class OAuthClientFlow {
     /** The authorization request with PKCE S256; answers a redirect. */
     public ResultActions authorize(String clientId, String scope) throws Exception {
         return mvc.perform(
-                get("/api/oauth/authorize")
+                get("/mcp/oauth/authorize")
                         .param("response_type", "code")
                         .param("client_id", clientId)
                         .param("redirect_uri", REDIRECT_URI)
@@ -70,7 +77,7 @@ public class OAuthClientFlow {
                         .param("state", "state-1")
                         .param("code_challenge", challenge(VERIFIER))
                         .param("code_challenge_method", "S256")
-                        .param("resource", RESOURCE));
+                        .param("resource", resource.uri()));
     }
 
     /** The request handle from the redirect to the consent page. */
@@ -142,29 +149,29 @@ public class OAuthClientFlow {
 
     public ResultActions exchange(String clientId, String code, String verifier) throws Exception {
         return mvc.perform(
-                post("/api/oauth/token")
+                post("/mcp/oauth/token")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("grant_type", "authorization_code")
                         .param("code", code)
                         .param("redirect_uri", REDIRECT_URI)
                         .param("client_id", clientId)
                         .param("code_verifier", verifier)
-                        .param("resource", RESOURCE));
+                        .param("resource", resource.uri()));
     }
 
     public ResultActions refresh(String clientId, String refreshToken) throws Exception {
         return mvc.perform(
-                post("/api/oauth/token")
+                post("/mcp/oauth/token")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("grant_type", "refresh_token")
                         .param("refresh_token", refreshToken)
                         .param("client_id", clientId)
-                        .param("resource", RESOURCE));
+                        .param("resource", resource.uri()));
     }
 
     public ResultActions revoke(String clientId, String token) throws Exception {
         return mvc.perform(
-                post("/api/oauth/revoke")
+                post("/mcp/oauth/revoke")
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                         .param("token", token)
                         .param("client_id", clientId));

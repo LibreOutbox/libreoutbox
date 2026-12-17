@@ -20,13 +20,14 @@ import org.springframework.validation.annotation.Validated;
  * Typed operational settings of LibreOutbox ({@code libreoutbox.*}). Every value has a safe default
  * so the server starts with only a database and an encryption key.
  *
- * <p>{@code publicUrl} is the server's own public base URL. MCP and OAuth use it as the protected
- * resource and issuer (instance-wide: access tokens are bound to it), and it is the default base of
- * the links in emails (unsubscribe, open pixel, click redirect) and of provider feedback webhook
- * URLs. Workspaces can replace those links with their own URL templates; build them only through
- * {@code EmailLinks}, never from this URL directly. {@code dashboardUrl} is the dashboard's public
- * base URL, used for links people open in the dashboard, such as invitation links ({@code
- * <dashboardUrl>/invitations/accept?token=...}).
+ * <p>{@code publicUrl} is the server's own public base URL. Followed by {@code /mcp}, it is the MCP
+ * server's URL unless {@code libreoutbox.mcp.url} names another one (instance-wide: access tokens
+ * are bound to it, and the embedded OAuth authorization server lives below it), and it is the
+ * default base of the links in emails (unsubscribe, open pixel, click redirect) and of provider
+ * feedback webhook URLs. Workspaces can replace those links with their own URL templates; build
+ * them only through {@code EmailLinks}, never from this URL directly. {@code dashboardUrl} is the
+ * dashboard's public base URL, used for links people open in the dashboard, such as invitation
+ * links ({@code <dashboardUrl>/invitations/accept?token=...}).
  */
 @Validated
 @ConfigurationProperties(prefix = "libreoutbox")
