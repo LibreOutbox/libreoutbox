@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.1.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.0.1...v2.1.0) (2026-12-21)
+
+
+### Features
+
+* **links:** let applications handle unsubscribes with their own links ([#27](https://github.com/LibreOutbox/libreoutbox/issues/27)) ([9f4b9bb](https://github.com/LibreOutbox/libreoutbox/commit/9f4b9bb994b53bbad56fc55bda6fcce8a1017273))
+
+
+### Dependencies and build
+
+* **deps:** bump com.google.errorprone:error_prone_core from 2.53.0 to 2.54.0 ([#22](https://github.com/LibreOutbox/libreoutbox/issues/22)) ([af94678](https://github.com/LibreOutbox/libreoutbox/commit/af9467831e7012dbf722187b780897816968fa8f))
+* **deps:** bump com.icegreen:greenmail-junit5 from 2.1.17 to 2.1.18 ([#26](https://github.com/LibreOutbox/libreoutbox/issues/26)) ([24ecd3c](https://github.com/LibreOutbox/libreoutbox/commit/24ecd3c84f90c61e6a1b7b3b7a43256cd156cf70))
+* **deps:** bump io.opentelemetry:opentelemetry-bom-alpha ([ad8b99f](https://github.com/LibreOutbox/libreoutbox/commit/ad8b99fa06690a7bf64a00ea8fa5e559043ac61d))
+* **deps:** bump io.opentelemetry:opentelemetry-bom-alpha from 1.68.0-alpha to 1.69.0-alpha ([#25](https://github.com/LibreOutbox/libreoutbox/issues/25)) ([ad8b99f](https://github.com/LibreOutbox/libreoutbox/commit/ad8b99fa06690a7bf64a00ea8fa5e559043ac61d))
+* **deps:** bump org.springdoc:springdoc-openapi-starter-webmvc-ui ([de8a519](https://github.com/LibreOutbox/libreoutbox/commit/de8a5198d1593c78a7d879d36bf44011662445fd))
+* **deps:** bump org.springdoc:springdoc-openapi-starter-webmvc-ui from 3.2.1 to 3.3.0 ([#24](https://github.com/LibreOutbox/libreoutbox/issues/24)) ([de8a519](https://github.com/LibreOutbox/libreoutbox/commit/de8a5198d1593c78a7d879d36bf44011662445fd))
+* **deps:** bump software.amazon.awssdk:bom from 2.60.3 to 2.60.4 ([#23](https://github.com/LibreOutbox/libreoutbox/issues/23)) ([a303c9d](https://github.com/LibreOutbox/libreoutbox/commit/a303c9d06ad31971c50cb169e23a2ab9b03953e1))
+
 ## [2.0.1](https://github.com/LibreOutbox/libreoutbox/compare/v2.0.0...v2.0.1) (2026-12-17)
 
 
