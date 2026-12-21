@@ -41,6 +41,7 @@ import com.libreoutbox.messaging.repository.MessageSpecifications;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -254,7 +255,7 @@ public class MessageService {
                             feedback.getOrDefault(message.getId(), Set.of())));
         }
 
-        return states;
+        return Collections.unmodifiableMap(states);
     }
 
     @Transactional(readOnly = true)

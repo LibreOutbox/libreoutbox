@@ -66,14 +66,11 @@ public class SequenceDefinitionValidator {
 
     /** Returns every problem found; an empty list means the definition is valid. */
     public List<DefinitionProblem> validate(SequenceDefinition definition) {
-        List<DefinitionProblem> problems = new ArrayList<>();
-
         if (definition == null) {
-            problems.add(new DefinitionProblem("", "is required"));
-
-            return problems;
+            return List.of(new DefinitionProblem("", "is required"));
         }
 
+        List<DefinitionProblem> problems = new ArrayList<>();
         problems.addAll(fieldProblems(definition));
         checkSize(definition, problems);
         checkTrigger(definition.trigger(), problems);

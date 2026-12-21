@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
@@ -130,7 +131,7 @@ public class McpRequestFilter extends OncePerRequestFilter {
         Optional<ToolCall> call = calledTool(body);
 
         if (call.isEmpty()) {
-            return missing;
+            return Set.of();
         }
 
         Set<Permission> required = toolPermissions.get().getOrDefault(call.get().name(), Set.of());
@@ -142,7 +143,7 @@ public class McpRequestFilter extends OncePerRequestFilter {
 
         return roles.roleOf(connection.userId(), call.get().workspaceId())
                 .filter(role -> role.permissions().containsAll(missing))
-                .map(role -> missing)
+                .map(role -> Collections.unmodifiableSet(missing))
                 .orElse(Set.of());
     }
 

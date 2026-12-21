@@ -5,6 +5,7 @@ package com.libreoutbox.oauth.model;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -23,8 +24,11 @@ public final class WorkspaceIdList {
             return Set.of();
         }
 
-        return Arrays.stream(value.trim().split("\\s+", -1))
-                .map(UUID::fromString)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Set<UUID> workspaceIds =
+                Arrays.stream(value.trim().split("\\s+", -1))
+                        .map(UUID::fromString)
+                        .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        return Collections.unmodifiableSet(workspaceIds);
     }
 }
