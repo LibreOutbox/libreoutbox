@@ -1,7 +1,7 @@
 # Central dependency versions. Spring Boot manages most library versions through its BOM; only libraries
 # outside the BOM (or deliberately overridden) are versioned here.
 [versions]
-aws-sdk = "2.60.3"
+aws-sdk = "2.60.4"
 spring-boot = "4.2.0"
 springdoc = "3.2.1"
 jsoup = "1.24.1"
