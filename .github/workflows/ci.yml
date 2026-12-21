@@ -121,6 +121,7 @@ jobs:
           image-ref: libreoutbox:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
           exit-code: "1"
 
   dependency-review:

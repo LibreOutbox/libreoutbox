@@ -1,0 +1,30 @@
+# Temporary exceptions for the container image scan (see the image job in .github/workflows/ci.yml).
+# Each entry names one CVE and the exact files it applies to, and expires, so the scan reports it again.
+# Remove an entry once the Paketo buildpack ships a fixed version.
+vulnerabilities:
+  - id: CVE-2026-97044
+    paths:
+      - "layers/paketo-buildpacks_ca-certificates/helper/helper"
+      - "layers/paketo-buildpacks_jvm-vendors/helper/helper"
+    expired_at: 2027-01-20
+    statement: Paketo helper binary; no buildpack release with the fix yet.
+  - id: CVE-2026-97048
+    paths:
+      - "layers/paketo-buildpacks_ca-certificates/helper/helper"
+    expired_at: 2027-01-20
+    statement: Paketo helper binary; no buildpack release with the fix yet.
+  - id: CVE-2026-97049
+    paths:
+      - "layers/paketo-buildpacks_ca-certificates/helper/helper"
+    expired_at: 2027-01-20
+    statement: Paketo helper binary; no buildpack release with the fix yet.
+  - id: CVE-2026-97050
+    paths:
+      - "layers/paketo-buildpacks_ca-certificates/helper/helper"
+    expired_at: 2027-01-20
+    statement: Paketo helper binary; no buildpack release with the fix yet.
+  - id: CVE-2026-97053
+    paths:
+      - "layers/paketo-buildpacks_ca-certificates/helper/helper"
+    expired_at: 2027-01-20
+    statement: Paketo helper binary; no buildpack release with the fix yet.
