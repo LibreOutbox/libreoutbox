@@ -105,7 +105,7 @@ public class SequenceScheduler {
                         batchSize);
 
         for (ContactSnapshot contact : batch.contacts()) {
-            enrolment.enrolLocked(version, contact.id(), Map.of(), null, Map.of());
+            enrolment.enrolLocked(version, contact.id(), null, Map.of());
         }
 
         if (batch.done()) {

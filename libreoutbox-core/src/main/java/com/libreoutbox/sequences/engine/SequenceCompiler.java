@@ -172,7 +172,7 @@ public final class SequenceCompiler {
         String wait = ActivityId.of(key, Part.WAIT);
         String received = ActivityId.of(key, Part.RECEIVED);
         String timeout = ActivityId.of(key, Part.TIMEOUT);
-        String timedOut = ActivityId.of(key, Part.TIMED_OUT);
+        String lapsed = ActivityId.of(key, Part.LAPSED);
         ReceiveTask receiveTask = new ReceiveTask();
         add(journey, receiveTask, wait);
         ServiceTask receivedTask = serviceTask(STEP_DELEGATE);
@@ -180,12 +180,19 @@ public final class SequenceCompiler {
         receivedTask.setAsynchronous(true);
         add(journey, receivedTask, received);
         journey.addFlowElement(boundary(receiveTask, timeout, timer(ProcessVariables.TIMEOUT_AT)));
-        add(journey, serviceTask(STEP_DELEGATE), timedOut);
+        add(journey, serviceTask(STEP_DELEGATE), lapsed);
         flow(journey, id, wait, null);
         flow(journey, wait, received, null);
-        flow(journey, timeout, timedOut, null);
+        flow(journey, timeout, lapsed, null);
         next(journey, received, step.received());
-        next(journey, timedOut, step.timedOut());
+        // A stored event found at the timeout continues with received, otherwise timedOut.
+        route(
+                journey,
+                key,
+                lapsed,
+                Map.of(
+                        StepOutcome.RECEIVED.name(), nullable(step.received()),
+                        StepOutcome.TIMED_OUT.name(), nullable(step.timedOut())));
     }
 
     private static void compileWebhook(

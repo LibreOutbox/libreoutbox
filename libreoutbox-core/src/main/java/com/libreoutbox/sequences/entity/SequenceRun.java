@@ -14,11 +14,14 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * One contact's way through one sequence version: LibreOutbox's read model of a Flowable process
@@ -32,6 +35,12 @@ import lombok.NoArgsConstructor;
  *   <li>{@code stepCount} counts entered steps; it bounds runaway runs and makes idempotency keys
  *       of side effects unique per step execution (a retried engine job sees the same count,
  *       because the failed attempt's update was rolled back with it).
+ *   <li>{@code eventsSince} starts the run's current event segment: a wait may use matching events
+ *       stored at or after it (and before its timeout) that the run has not consumed yet. It starts
+ *       at the trigger event's storage time (the run's start without a trigger) and moves to the
+ *       start of every non-wait step and to the moment each wait resolves, so a wait sees what
+ *       happened since the step before it began. It never moves backwards. {@code null} (runs
+ *       started before event history existed) means live events only.
  * </ul>
  */
 @Getter
@@ -86,6 +95,14 @@ public class SequenceRun extends WorkspaceScopedEntity {
     @Column(name = "started_at", nullable = false, updatable = false)
     private Instant startedAt;
 
+    @Column(name = "events_since")
+    private Instant eventsSince;
+
+    @Convert(converter = JsonMapConverter.class)
+    @JdbcTypeCode(SqlTypes.LONG32VARCHAR)
+    @Column(name = "consumed_events")
+    private Map<String, Object> consumedEvents = new LinkedHashMap<>();
+
     @Column(name = "ended_at")
     private Instant endedAt;
 
@@ -111,7 +128,56 @@ public class SequenceRun extends WorkspaceScopedEntity {
         this.eventSnapshot = new LinkedHashMap<>(event);
         this.runData = new LinkedHashMap<>(runData);
         this.startedAt = now;
+        this.eventsSince = now;
         this.expiresAt = expiresAt;
+    }
+
+    /**
+     * Starts the first segment at the trigger event's storage time, so a wait that directly follows
+     * the trigger sees events stored since the trigger, and consumes the trigger itself. Without a
+     * storage time the segment keeps starting at the run's start.
+     */
+    public void triggeredBy(UUID eventId, Instant storedAt) {
+        if (storedAt != null && eventsSince != null && storedAt.isBefore(eventsSince)) {
+            eventsSince = storedAt;
+        }
+
+        consume(eventId);
+    }
+
+    /**
+     * A non-wait step starts executing: the segment restarts, so a wait that follows this step only
+     * uses events stored from now on (including those stored while this step runs).
+     */
+    public void startNonWaitStep(Instant now) {
+        advanceEventsSince(now);
+    }
+
+    /**
+     * A wait resolved (by an event or its timeout): a wait that directly follows it only uses
+     * events stored from now on.
+     */
+    public void waitResolved(Instant now) {
+        advanceEventsSince(now);
+    }
+
+    /** Moves the segment start forward only; runs without event history stay without. */
+    private void advanceEventsSince(Instant now) {
+        if (eventsSince != null && now.isAfter(eventsSince)) {
+            eventsSince = now;
+        }
+    }
+
+    /** Consumption is local to the locked run and bounded by its step limit. */
+    public boolean consume(UUID eventId) {
+        return consumedEvents.putIfAbsent(eventId.toString(), true) == null;
+    }
+
+    /** The run id keeps the exclusion list nonempty for manual runs (event ids are UUIDv7). */
+    public List<UUID> excludedEvents() {
+        return consumedEvents.isEmpty()
+                ? List.of(getId())
+                : consumedEvents.keySet().stream().map(UUID::fromString).toList();
     }
 
     /** The sequence number of the next history entry. */
@@ -164,6 +230,7 @@ public class SequenceRun extends WorkspaceScopedEntity {
     /** Removes the personal data of an erased contact. */
     public void eraseContact() {
         this.contactId = null;
+        consumedEvents.clear();
         this.correlationKey = null;
         this.eventSnapshot = new LinkedHashMap<>();
         this.runData = new LinkedHashMap<>();

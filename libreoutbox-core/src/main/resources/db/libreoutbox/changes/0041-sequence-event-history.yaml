@@ -1,0 +1,26 @@
+# Existing runs have no consumption history. Keep them on live matching until they end.
+#
+# A WAIT_FOR_EVENT step may also be satisfied by a matching event stored earlier in the run's current
+# segment: events_since is the segment's start (the trigger event's storage time, or the run's start;
+# then the start of each non-wait step and the moment each wait resolves), consumed_events the events
+# the run already used. ix_events_wait serves the lookup of the first unconsumed event of a contact,
+# name and storage window.
+databaseChangeLog:
+  - changeSet:
+      id: 0041-sequence-event-history
+      author: libreoutbox
+      changes:
+        - addColumn:
+            tableName: sequence_runs
+            columns:
+              - column: {name: events_since, type: timestamp with time zone}
+              - column: {name: consumed_events, type: clob}
+        - createIndex:
+            tableName: events
+            indexName: ix_events_wait
+            columns:
+              - column: {name: workspace_id}
+              - column: {name: contact_id}
+              - column: {name: name}
+              - column: {name: created_at}
+              - column: {name: id}

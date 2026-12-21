@@ -7,6 +7,7 @@ import com.libreoutbox.events.api.dto.EventAcceptedResponse;
 import com.libreoutbox.events.api.dto.EventResponse;
 import com.libreoutbox.events.entity.IncomingEvent;
 import com.libreoutbox.events.model.EventRecorded;
+import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
 /** Maps stored events to API responses and in-process notifications. */
@@ -31,7 +32,20 @@ public final class EventMapper {
                 event.getId(), event.getEventId(), event.getContactId(), duplicate);
     }
 
+    /** Maps a stored (flushed or loaded) event, whose storage time is known. */
     public static EventRecorded toRecorded(IncomingEvent event) {
+        return toRecorded(event, event.getCreatedAt());
+    }
+
+    /**
+     * Maps an event saved without a flush: its creation timestamp is only generated when the insert
+     * executes, so {@code savedNoLaterThan}, taken before saving, stands in for it until then. It
+     * is never later than the stored time, so a window starting at it still includes every event
+     * stored after this one.
+     */
+    public static EventRecorded toRecorded(IncomingEvent event, Instant savedNoLaterThan) {
+        Instant storedAt = event.getCreatedAt() == null ? savedNoLaterThan : event.getCreatedAt();
+
         return new EventRecorded(
                 event.getWorkspaceId(),
                 event.getEventId(),
@@ -40,6 +54,7 @@ public final class EventMapper {
                 event.getContactId(),
                 event.getCorrelationKey(),
                 event.getData(),
-                event.getOccurredAt());
+                event.getOccurredAt(),
+                storedAt);
     }
 }

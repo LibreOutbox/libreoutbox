@@ -97,10 +97,15 @@ public class SequenceEventListener {
             }
         }
 
+        /**
+         * Applies the matches, then looks once more for waits that registered while the events were
+         * uncommitted (they could neither be matched nor see the events).
+         */
         @Override
         public void afterCommit() {
             try {
                 triggers.apply(work);
+                triggers.recheck(List.copyOf(events), work);
             } catch (RuntimeException exception) {
                 log.warn("Sequences could not process events: {}", exception.getClass().getName());
             }

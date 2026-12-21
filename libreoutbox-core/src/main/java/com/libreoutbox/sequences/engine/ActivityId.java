@@ -29,8 +29,16 @@ public record ActivityId(String stepKey, Part part) {
         RECEIVED(".received"),
         /** WAIT_FOR_EVENT: the timeout timer on the receive task. */
         TIMEOUT(".timeout"),
-        /** WAIT_FOR_EVENT: the service task after the timeout. */
+        /**
+         * WAIT_FOR_EVENT: the service task after the timeout in versions published before stored
+         * events were re-checked at the timeout; always continues with {@code timedOut}.
+         */
         TIMED_OUT(".timedOut"),
+        /**
+         * WAIT_FOR_EVENT: the service task after the timeout. Re-checks the run's stored events
+         * once, then routes by outcome ({@code received} or {@code timedOut}).
+         */
+        LAPSED(".lapsed"),
         /** WEBHOOK: the external worker task that calls the endpoint. */
         CALL(".call"),
         /** WEBHOOK: the timer before a retry. */

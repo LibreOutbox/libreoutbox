@@ -52,8 +52,7 @@ class SequenceEnrolmentTest {
         when(runs.save(any(SequenceRun.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // WHEN
-        Optional<SequenceRun> run =
-                enrolment.enrolLocked(version, CONTACT, Map.of(), null, Map.of());
+        Optional<SequenceRun> run = enrolment.enrolLocked(version, CONTACT, null, Map.of());
 
         // THEN
         assertThat(run).isPresent();
@@ -68,8 +67,7 @@ class SequenceEnrolmentTest {
         when(contacts.lock(WORKSPACE, CONTACT)).thenReturn(false);
 
         // WHEN
-        Optional<SequenceRun> run =
-                enrolment.enrolLocked(version, CONTACT, Map.of(), null, Map.of());
+        Optional<SequenceRun> run = enrolment.enrolLocked(version, CONTACT, null, Map.of());
 
         // THEN
         assertThat(run).isEmpty();
@@ -83,8 +81,7 @@ class SequenceEnrolmentTest {
         when(runs.save(any(SequenceRun.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // WHEN
-        Optional<SequenceRun> run =
-                enrolment.enrolLocked(version, CONTACT, Map.of(), null, Map.of());
+        Optional<SequenceRun> run = enrolment.enrolLocked(version, CONTACT, null, Map.of());
 
         // THEN
         assertThat(run).isPresent();

@@ -94,7 +94,7 @@ public class SequenceRunService {
         Map<String, Object> data = request.data() == null ? Map.of() : request.data();
         SequenceRun run =
                 enrolment
-                        .enrol(workspaceId, sequenceId, contact.id(), Map.of(), null, data)
+                        .enrol(workspaceId, sequenceId, contact.id(), null, data)
                         .orElseThrow(() ->
                                 ApiException.conflict(
                                         "The contact cannot enter this sequence now (reentry"

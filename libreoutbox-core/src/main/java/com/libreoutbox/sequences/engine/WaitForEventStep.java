@@ -15,6 +15,15 @@ import org.springframework.stereotype.Component;
  * {@code WAIT_FOR_EVENT}: waits until the contact records the event (matching the run's correlation
  * key when it has one), then continues with {@code received}; after the timeout with {@code
  * timedOut}.
+ *
+ * <p>Besides events arriving while it waits, a wait uses the oldest matching event that the run has
+ * not used yet and that was stored since the step before the wait began (and before the timeout):
+ * since the start of the previous step that is not a wait, since the previous wait resolved, or,
+ * for a wait right after the trigger, since the trigger event was stored (the run's start for
+ * manual and scheduled runs). So a wait reached after sending an email only sees events stored
+ * since that send step started, and the trigger event and events consumed by earlier waits never
+ * count again. Stored events are checked when the wait starts and once more right before the
+ * timeout branch is taken.
  */
 @Component
 public class WaitForEventStep implements StepExecutor {

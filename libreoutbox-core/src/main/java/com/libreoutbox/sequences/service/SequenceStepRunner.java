@@ -6,6 +6,8 @@ package com.libreoutbox.sequences.service;
 import com.libreoutbox.common.config.LibreOutboxProperties;
 import com.libreoutbox.contacts.model.ContactSnapshot;
 import com.libreoutbox.contacts.service.ContactService;
+import com.libreoutbox.events.model.EventRecorded;
+import com.libreoutbox.events.service.EventService;
 import com.libreoutbox.sequences.engine.ProcessVariables;
 import com.libreoutbox.sequences.engine.StepExecutor;
 import com.libreoutbox.sequences.engine.StepExecutors;
@@ -19,6 +21,7 @@ import com.libreoutbox.sequences.model.StepDecision;
 import com.libreoutbox.sequences.model.StepDefinition;
 import com.libreoutbox.sequences.model.StepOutcome;
 import com.libreoutbox.sequences.model.StepResult;
+import com.libreoutbox.sequences.model.StepType;
 import com.libreoutbox.sequences.repository.SequenceRepository;
 import com.libreoutbox.sequences.repository.SequenceRunRepository;
 import com.libreoutbox.sequences.repository.SequenceRunStepRepository;
@@ -29,6 +32,8 @@ import java.util.Date;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
@@ -56,6 +61,8 @@ public class SequenceStepRunner {
     private final SequenceDefinitionCache definitions;
     private final ContactService contacts;
     private final StepExecutors executors;
+    private final EventService events;
+    private final ApplicationEventPublisher publisher;
     private final Clock clock;
     private final int maxSteps;
 
@@ -67,6 +74,8 @@ public class SequenceStepRunner {
             SequenceDefinitionCache definitions,
             ContactService contacts,
             StepExecutors executors,
+            EventService events,
+            ApplicationEventPublisher publisher,
             Clock clock,
             LibreOutboxProperties properties) {
         this.runs = runs;
@@ -76,6 +85,8 @@ public class SequenceStepRunner {
         this.definitions = definitions;
         this.contacts = contacts;
         this.executors = executors;
+        this.events = events;
+        this.publisher = publisher;
         this.clock = clock;
         this.maxSteps = properties.sequences().maxStepsPerRun();
     }
@@ -106,6 +117,10 @@ public class SequenceStepRunner {
         StepContext context = context(run, stepKey, contact.get(), 0, now);
         StepExecutor executor = executors.of(context.step().type());
 
+        if (context.step().type() != StepType.WAIT_FOR_EVENT) {
+            run.startNonWaitStep(now);
+        }
+
         if (executor.external()) {
             return StepDecision.proceed(Map.of(ProcessVariables.ATTEMPT, 0));
         }
@@ -115,6 +130,24 @@ public class SequenceStepRunner {
 
     /** Completes a step that paused the run (a delay, a wait) with the outcome it woke with. */
     public StepDecision resume(UUID workspaceId, UUID runId, String stepKey, StepOutcome outcome) {
+        return resume(workspaceId, runId, stepKey, run -> outcome);
+    }
+
+    /**
+     * Completes a {@code WAIT_FOR_EVENT} step whose timeout fired. Before taking the timeout branch
+     * the run's stored events are checked once more (as when the wait was registered), so an event
+     * stored in the wait's segment before the timeout still resumes the run with {@code received}
+     * even if its live match was missed.
+     */
+    public StepDecision timeOut(UUID workspaceId, UUID runId, String stepKey) {
+        return resume(workspaceId, runId, stepKey, run -> receivedEarlier(run, stepKey));
+    }
+
+    private StepDecision resume(
+            UUID workspaceId,
+            UUID runId,
+            String stepKey,
+            Function<SequenceRun, StepOutcome> outcomeOf) {
         Optional<SequenceRun> locked = lockOpen(workspaceId, runId);
 
         if (locked.isEmpty()) {
@@ -130,10 +163,36 @@ public class SequenceStepRunner {
             return StepDecision.ended();
         }
 
+        StepOutcome outcome = outcomeOf.apply(run);
+
+        if (outcome == StepOutcome.TIMED_OUT) {
+            run.waitResolved(now);
+        }
+
         run.resume();
         StepContext context = context(run, stepKey, contact.get(), 0, now);
 
         return apply(run, context, executors.of(context.step().type()).resume(context, outcome));
+    }
+
+    /** {@code RECEIVED} when a stored event of the wait's segment is still unconsumed. */
+    private StepOutcome receivedEarlier(SequenceRun run, String stepKey) {
+        if (run.getStatus() != RunStatus.WAITING
+                || run.getWaitingEvent() == null
+                || !stepKey.equals(run.getCurrentStep())) {
+            return StepOutcome.TIMED_OUT;
+        }
+
+        Optional<EventRecorded> earlier = SequenceTriggers.earlierEvent(events, run);
+
+        if (earlier.isEmpty() || !run.consume(earlier.get().eventUuid())) {
+            return StepOutcome.TIMED_OUT;
+        }
+
+        run.receive(SequenceTriggers.snapshot(earlier.get()));
+        run.waitResolved(clock.instant());
+
+        return StepOutcome.RECEIVED;
     }
 
     /**
@@ -225,7 +284,10 @@ public class SequenceStepRunner {
             }
             case StepResult.Wait wait -> {
                 run.waitForEvent(wait.event(), wait.timeoutAt());
-                waits.save(new SequenceRunWait(run, wait.event(), wait.timeoutAt()));
+                SequenceRunWait registered =
+                        new SequenceRunWait(run, wait.event(), wait.timeoutAt());
+                waits.save(registered);
+                publisher.publishEvent(registered);
 
                 yield StepDecision.proceed(
                         Map.of(ProcessVariables.TIMEOUT_AT, Date.from(wait.timeoutAt())));
