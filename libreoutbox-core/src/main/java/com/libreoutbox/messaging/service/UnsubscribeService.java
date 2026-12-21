@@ -5,6 +5,7 @@ package com.libreoutbox.messaging.service;
 
 import com.libreoutbox.common.directory.WorkspaceDirectory;
 import com.libreoutbox.common.directory.WorkspaceDirectory.WorkspaceInfo;
+import com.libreoutbox.contacts.model.ContactUnsubscribedEvent.Source;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.messaging.entity.Message;
 import com.libreoutbox.messaging.model.CounterMetric;
@@ -53,25 +54,27 @@ public class UnsubscribeService {
     @Transactional
     public Optional<String> unsubscribe(String token) {
         Optional<Message> message = find(token, true);
-        message.ifPresent(found -> unsubscribe(found, EventSource.LIBREOUTBOX));
+        message.ifPresent(found -> unsubscribe(found, EventSource.LIBREOUTBOX, Source.UNSUBSCRIBE));
 
         return message.map(this::workspaceName);
     }
 
     /**
      * Unsubscribes the contact of a locked message (link, one-click or provider feedback); the
-     * message event and {@code email.unsubscribed} are recorded once per message.
+     * message event, {@code email.unsubscribed} and the campaign counter are recorded once per
+     * message.
      *
-     * @param source who observed the unsubscribe
+     * @param observedBy who observed the unsubscribe (the message event's source)
+     * @param contactSource who withdrew the consent (the {@code contact.unsubscribed} source)
      */
-    public void unsubscribe(Message message, EventSource source) {
+    public void unsubscribe(Message message, EventSource observedBy, Source contactSource) {
         if (message.getContactId() != null
                 && contacts.find(message.getWorkspaceId(), message.getContactId()).isPresent()) {
-            contacts.unsubscribe(message.getWorkspaceId(), message.getContactId());
+            contacts.unsubscribe(message.getWorkspaceId(), message.getContactId(), contactSource);
         }
 
         if (!events.existsByMessageIdAndType(message.getId(), MessageEventType.UNSUBSCRIBED)) {
-            recorder.record(message, MessageEventType.UNSUBSCRIBED, clock.instant(), source);
+            recorder.record(message, MessageEventType.UNSUBSCRIBED, clock.instant(), observedBy);
             systemEvents.record(EmailSystemEvents.UNSUBSCRIBED, message);
             counters.count(
                     message.getWorkspaceId(), message.getCampaignId(), CounterMetric.UNSUBSCRIBED);

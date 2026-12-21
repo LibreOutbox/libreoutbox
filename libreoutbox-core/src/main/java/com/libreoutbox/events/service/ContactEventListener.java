@@ -32,7 +32,10 @@ public class ContactEventListener {
     @EventListener
     public void onUnsubscribed(ContactUnsubscribedEvent event) {
         events.recordSystemEvent(
-                event.workspaceId(), CONTACT_UNSUBSCRIBED, event.contactId(), Map.of());
+                event.workspaceId(),
+                CONTACT_UNSUBSCRIBED,
+                event.contactId(),
+                Map.of("source", event.source().name()));
     }
 
     @EventListener

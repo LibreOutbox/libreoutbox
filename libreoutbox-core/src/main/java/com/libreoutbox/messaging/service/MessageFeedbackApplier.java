@@ -3,6 +3,7 @@
 
 package com.libreoutbox.messaging.service;
 
+import com.libreoutbox.contacts.model.ContactUnsubscribedEvent.Source;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.contacts.service.SuppressionService;
 import com.libreoutbox.messaging.entity.Message;
@@ -82,7 +83,8 @@ public class MessageFeedbackApplier {
                                                 contacts.markComplained(
                                                         message.getWorkspaceId(), recipient));
                             });
-            case UNSUBSCRIBED -> unsubscribes.unsubscribe(message, EventSource.PROVIDER);
+            case UNSUBSCRIBED ->
+                    unsubscribes.unsubscribe(message, EventSource.PROVIDER, Source.PROVIDER);
             case REJECTED ->
                     once(
                             message,
