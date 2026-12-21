@@ -15,6 +15,7 @@ import com.libreoutbox.messaging.policy.RetryPolicy;
 import com.libreoutbox.messaging.service.DeliveryPreparation.Prepared;
 import com.libreoutbox.messaging.service.DeliveryPreparation.Ready;
 import com.libreoutbox.messaging.service.MessageContentBuilder.BuiltEmail;
+import com.libreoutbox.messaging.service.MessageContentBuilder.UnsubscribeLinks;
 import com.libreoutbox.provider.api.EmailConnection;
 import com.libreoutbox.provider.api.OutboundEmail;
 import com.libreoutbox.provider.api.SendFailure;
@@ -101,13 +102,15 @@ public class DeliveryBatchProcessor {
         return pending;
     }
 
+    private record RenderInput(Ready ready, MessageTokens tokens, UnsubscribeLinks unsubscribe) {}
+
     private void renderGroup(
             EmailConnection provider,
             UUID revisionId,
             List<Ready> group,
             List<Pending> pending,
             List<DeliveryOutcome> results) {
-        Map<UUID, MessageTokens> tokens = new LinkedHashMap<>();
+        List<RenderInput> inputs = new ArrayList<>();
         List<RenderRequest> requests = new ArrayList<>();
         UUID workspaceId = group.get(0).message().getWorkspaceId();
         // Resolved once per group (cached per workspace), never per message.
@@ -115,43 +118,55 @@ public class DeliveryBatchProcessor {
 
         for (Ready ready : group) {
             MessageTokens generated = MessageTokens.generate();
-            tokens.put(ready.message().getId(), generated);
+            Optional<UnsubscribeLinks> resolved =
+                    contentBuilder.unsubscribeLinks(
+                            ready.message(), generated, urls, ready.contact().attributes());
+
+            // Only marketing messages fail; transactional ones go out without the opt-out links.
+            if (resolved.isEmpty()) {
+                results.add(
+                        new DeliveryOutcome.Stopped(
+                                ready.message().getId(),
+                                MessageStatus.FAILED,
+                                "UNSUBSCRIBE_ATTRIBUTE_INVALID",
+                                null));
+                continue;
+            }
+
+            inputs.add(new RenderInput(ready, generated, resolved.get()));
             requests.add(
                     new RenderRequest(
                             ready.message().getId(),
                             contentBuilder.variables(
-                                    ready.message(),
-                                    ready.contact(),
-                                    contentBuilder.unsubscribeUrl(
-                                            ready.message().getOrigin(), generated, urls))));
+                                    ready.message(), ready.contact(), resolved.get().body())));
+        }
+
+        if (requests.isEmpty()) {
+            return;
         }
 
         List<RenderResult> rendered = templates.renderBatch(workspaceId, revisionId, requests);
 
-        for (int index = 0; index < group.size(); index++) {
-            Ready ready = group.get(index);
-            toPending(
-                            provider,
-                            ready,
-                            rendered.get(index),
-                            tokens.get(ready.message().getId()),
-                            urls)
-                    .ifPresentOrElse(pending::add, () -> results.add(failure(ready, rendered)));
+        for (int index = 0; index < inputs.size(); index++) {
+            RenderInput input = inputs.get(index);
+            toPending(provider, input, rendered.get(index), urls)
+                    .ifPresentOrElse(
+                            pending::add, () -> results.add(failure(input.ready(), rendered)));
         }
     }
 
     private Optional<Pending> toPending(
             EmailConnection provider,
-            Ready ready,
+            RenderInput input,
             RenderResult result,
-            MessageTokens tokens,
             WorkspaceEmailLinks urls) {
+        Ready ready = input.ready();
         if (!result.succeeded()) {
             return Optional.empty();
         }
 
         return contentBuilder
-                .build(result.email(), ready.message(), tokens, urls)
+                .build(result.email(), ready.message(), input.tokens(), urls, input.unsubscribe())
                 .flatMap(built ->
                         outbound(provider, ready.message(), built, urls)
                                 .map(email -> new Pending(ready, built, email)));

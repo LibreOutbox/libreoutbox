@@ -129,6 +129,65 @@ class EmailLinkTemplatesIntegrationTest extends MessagingTestBase {
                 .contains("http://localhost:3000/api/t/c/");
     }
 
+    @Test
+    void given_messageId_when_usedAsUnsubscribeToken_then_consentIsUnchanged() throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        UUID id = sentNewsletter(owner);
+
+        // WHEN
+        mvc.perform(post("/api/u/{token}", id)).andExpect(status().isNotFound());
+
+        // THEN
+        assertThat(eventTypes(owner, id)).doesNotContain("UNSUBSCRIBED");
+        mvc.perform(owner.get("/api/v1/contacts?q=ada@example.com"))
+                .andExpect(jsonPath("$.items[0].subscribed").value(true));
+    }
+
+    @Test
+    void given_externalLinks_when_sending_then_onlyContactsWithAnAttributeReceiveMail()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        mvc.perform(
+                        owner.patch("/api/v1/workspaces/{id}", owner.workspaceId())
+                                .content(
+                                        Json.write(
+                                                Map.of(
+                                                        "links",
+                                                        Map.of(
+                                                                "oneClickUnsubscribeUrl",
+                                                                        "https://api.example.com/u/{contact.attributes.preferenceKey}?ref={message.id}",
+                                                                "unsubscribeUrl",
+                                                                        "https://example.com/options/{message.id}?k={contact.attributes.preferenceKey}")))))
+                .andExpect(status().isOk());
+        smtpProvider(owner);
+        newsTemplate(owner);
+        contact(owner, "missing@example.com", true);
+        UUID contactId = contact(owner, "ada@example.com", true);
+        mvc.perform(
+                        owner.patch("/api/v1/contacts/{id}", contactId)
+                                .content(
+                                        Json.write(
+                                                Map.of(
+                                                        "attributes",
+                                                        Map.of("preferenceKey", "recipient-42")))))
+                .andExpect(status().isOk());
+
+        // WHEN
+        UUID missing = sendOk(owner, "news", "missing@example.com");
+        UUID id = sendOk(owner, "news", "ada@example.com");
+        deliverAll();
+
+        // THEN
+        assertThat(statusOf(owner, missing)).isEqualTo("FAILED");
+        assertThat(received()).hasSize(1);
+        assertThat(lastEmail().getHeader("List-Unsubscribe"))
+                .containsExactly("<https://api.example.com/u/recipient-42?ref=" + id + ">");
+        assertThat(html(lastEmail()))
+                .contains("href=\"https://example.com/options/" + id + "?k=recipient-42\"");
+    }
+
     private void useTemplates(Api.Session owner) throws Exception {
         mvc.perform(
                         owner.patch("/api/v1/workspaces/{id}", owner.workspaceId())

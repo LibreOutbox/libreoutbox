@@ -4,6 +4,7 @@
 package com.libreoutbox.messaging.service;
 
 import com.libreoutbox.common.json.Json;
+import com.libreoutbox.common.links.EmailLink;
 import com.libreoutbox.common.links.WorkspaceEmailLinks;
 import com.libreoutbox.contacts.model.ContactSnapshot;
 import com.libreoutbox.contacts.service.ContactService;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -86,14 +88,46 @@ public class MessageContentBuilder {
     }
 
     /**
-     * The body unsubscribe URL ({@code {{unsubscribeUrl}}}) of a message with the tokens: the
-     * placeholder for test copies, otherwise the workspace's link with the unsubscribe token.
+     * The body and {@code List-Unsubscribe} links of a message, both resolved from the same contact
+     * snapshot ({@code attributes}); test copies get the inert placeholder and never use live
+     * values. A link that reads a contact attribute the contact lacks (or holds an unusable value
+     * for) is best effort for transactional messages: the body link is empty and the header is left
+     * out. Empty only for a marketing message, which must not be sent without a working opt-out.
      */
-    public String unsubscribeUrl(
-            MessageOrigin origin, MessageTokens tokens, WorkspaceEmailLinks urls) {
-        return origin.isTracked()
-                ? urls.unsubscribe(tokens.unsubscribe())
-                : urls.previewUnsubscribe();
+    public Optional<UnsubscribeLinks> unsubscribeLinks(
+            Message message,
+            MessageTokens tokens,
+            WorkspaceEmailLinks urls,
+            Map<String, Object> attributes) {
+        if (!message.getOrigin().isTracked()) {
+            return Optional.of(new UnsubscribeLinks(urls.previewUnsubscribe(), null));
+        }
+
+        Optional<String> body =
+                urls.template(EmailLink.UNSUBSCRIBE)
+                        .expandFor(tokens.unsubscribe(), message.getId(), attributes);
+
+        if (!listUnsubscribe(message.getCategory(), message.getOrigin())) {
+            return Optional.of(new UnsubscribeLinks(body.orElse(""), null));
+        }
+
+        Optional<String> header =
+                urls.template(EmailLink.ONE_CLICK_UNSUBSCRIBE)
+                        .expandFor(tokens.unsubscribe(), message.getId(), attributes);
+
+        if (message.getCategory() != TemplateCategory.MARKETING) {
+            return Optional.of(new UnsubscribeLinks(body.orElse(""), header.orElse(null)));
+        }
+
+        return body.flatMap(link -> header.map(oneClick -> new UnsubscribeLinks(link, oneClick)));
+    }
+
+    /** Per-message links, never logged. */
+    public record UnsubscribeLinks(String body, @Nullable String header) {
+        @Override
+        public String toString() {
+            return "UnsubscribeLinks[redacted]";
+        }
     }
 
     /**
@@ -104,8 +138,11 @@ public class MessageContentBuilder {
      * links ({@code urls}), resolved once per batch.
      */
     public Optional<BuiltEmail> build(
-            RenderedEmail email, Message message, MessageTokens tokens, WorkspaceEmailLinks urls) {
-        MessageOrigin origin = message.getOrigin();
+            RenderedEmail email,
+            Message message,
+            MessageTokens tokens,
+            WorkspaceEmailLinks urls,
+            UnsubscribeLinks unsubscribe) {
         TrackedHtml html =
                 tracker.track(
                         email.html(),
@@ -113,10 +150,6 @@ public class MessageContentBuilder {
                         tokens.tracking(),
                         message.getClickTracking() == TrackingMode.LIBREOUTBOX,
                         message.getOpenTracking() == TrackingMode.LIBREOUTBOX);
-        String listUnsubscribe =
-                listUnsubscribe(email.category(), origin)
-                        ? urls.oneClickUnsubscribe(tokens.unsubscribe())
-                        : null;
         MessageContent content =
                 new MessageContent(
                         email.subject(),
@@ -131,7 +164,8 @@ public class MessageContentBuilder {
 
         return tooLarge
                 ? Optional.empty()
-                : Optional.of(new BuiltEmail(content, html.html(), email.text(), listUnsubscribe));
+                : Optional.of(
+                        new BuiltEmail(content, html.html(), email.text(), unsubscribe.header()));
     }
 
     private boolean listUnsubscribe(TemplateCategory category, MessageOrigin origin) {

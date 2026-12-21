@@ -20,6 +20,7 @@ import com.libreoutbox.messaging.service.MessageContentBuilder.BuiltEmail;
 import com.libreoutbox.templates.model.RenderedEmail;
 import com.libreoutbox.templates.model.TemplateCategory;
 import java.time.Duration;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,7 +46,13 @@ class MessageContentBuilderTest {
 
         // WHEN
         BuiltEmail built =
-                builder.build(email(TemplateCategory.MARKETING), message, TOKENS, urls)
+                builder.build(
+                                email(TemplateCategory.MARKETING),
+                                message,
+                                TOKENS,
+                                urls,
+                                builder.unsubscribeLinks(message, TOKENS, urls, Map.of())
+                                        .orElseThrow())
                         .orElseThrow();
 
         // THEN
@@ -68,7 +75,15 @@ class MessageContentBuilderTest {
         Message message = message(category, MessageOrigin.TEST, TrackingMode.NONE);
 
         // WHEN
-        BuiltEmail built = builder.build(email(category), message, TOKENS, urls).orElseThrow();
+        BuiltEmail built =
+                builder.build(
+                                email(category),
+                                message,
+                                TOKENS,
+                                urls,
+                                builder.unsubscribeLinks(message, TOKENS, urls, Map.of())
+                                        .orElseThrow())
+                        .orElseThrow();
 
         // THEN
         assertThat(built.html()).isEqualTo(HTML);
@@ -86,7 +101,13 @@ class MessageContentBuilderTest {
 
         // WHEN
         BuiltEmail built =
-                builder.build(email(TemplateCategory.TRANSACTIONAL), message, TOKENS, urls)
+                builder.build(
+                                email(TemplateCategory.TRANSACTIONAL),
+                                message,
+                                TOKENS,
+                                urls,
+                                builder.unsubscribeLinks(message, TOKENS, urls, Map.of())
+                                        .orElseThrow())
                         .orElseThrow();
 
         // THEN
@@ -105,7 +126,13 @@ class MessageContentBuilderTest {
 
         // WHEN
         BuiltEmail built =
-                builder.build(email(TemplateCategory.TRANSACTIONAL), message, TOKENS, urls)
+                builder.build(
+                                email(TemplateCategory.TRANSACTIONAL),
+                                message,
+                                TOKENS,
+                                urls,
+                                builder.unsubscribeLinks(message, TOKENS, urls, Map.of())
+                                        .orElseThrow())
                         .orElseThrow();
 
         // THEN
@@ -126,7 +153,13 @@ class MessageContentBuilderTest {
 
         // WHEN
         BuiltEmail built =
-                builder.build(email(TemplateCategory.TRANSACTIONAL), message, TOKENS, urls)
+                builder.build(
+                                email(TemplateCategory.TRANSACTIONAL),
+                                message,
+                                TOKENS,
+                                urls,
+                                builder.unsubscribeLinks(message, TOKENS, urls, Map.of())
+                                        .orElseThrow())
                         .orElseThrow();
 
         // THEN
@@ -142,8 +175,28 @@ class MessageContentBuilderTest {
         MessageContentBuilder builder = builder(false);
 
         // WHEN
-        String test = builder.unsubscribeUrl(MessageOrigin.TEST, TOKENS, urls);
-        String campaign = builder.unsubscribeUrl(MessageOrigin.CAMPAIGN, TOKENS, urls);
+        String test =
+                builder.unsubscribeLinks(
+                                message(
+                                        TemplateCategory.MARKETING,
+                                        MessageOrigin.TEST,
+                                        TrackingMode.NONE),
+                                TOKENS,
+                                urls,
+                                Map.of())
+                        .orElseThrow()
+                        .body();
+        String campaign =
+                builder.unsubscribeLinks(
+                                message(
+                                        TemplateCategory.MARKETING,
+                                        MessageOrigin.CAMPAIGN,
+                                        TrackingMode.NONE),
+                                TOKENS,
+                                urls,
+                                Map.of())
+                        .orElseThrow()
+                        .body();
 
         // THEN
         assertThat(test).isEqualTo("http://localhost:3000/api/u/preview");
@@ -171,9 +224,16 @@ class MessageContentBuilderTest {
 
         // WHEN
         BuiltEmail built =
-                builder.build(email(TemplateCategory.MARKETING), message, TOKENS, templated)
+                builder.build(
+                                email(TemplateCategory.MARKETING),
+                                message,
+                                TOKENS,
+                                templated,
+                                builder.unsubscribeLinks(message, TOKENS, templated, Map.of())
+                                        .orElseThrow())
                         .orElseThrow();
-        String body = builder.unsubscribeUrl(MessageOrigin.CAMPAIGN, TOKENS, templated);
+        String body =
+                builder.unsubscribeLinks(message, TOKENS, templated, Map.of()).orElseThrow().body();
 
         // THEN
         assertThat(built.listUnsubscribeUrl())
@@ -184,6 +244,98 @@ class MessageContentBuilderTest {
                 .contains("https://links.example1.com/c/" + TOKENS.tracking() + "/0")
                 .contains("https://links.example1.com/o/" + TOKENS.tracking())
                 .doesNotContain("localhost:3000/api/t/");
+    }
+
+    @Test
+    void
+            given_externalUnsubscribe_when_resolving_then_testCopiesAreInertAndMissingValuesBlockMarketingOnly() {
+        // GIVEN
+        var links =
+                new WorkspaceEmailLinks(
+                        new EmailLinkDefaults(TestProperties.defaults()),
+                        new EmailLinkTemplates(
+                                "https://example.com/u/{contact.attributes.preferenceKey}",
+                                null,
+                                null,
+                                null,
+                                null));
+        var builder = builder(false);
+        var campaign =
+                message(TemplateCategory.MARKETING, MessageOrigin.CAMPAIGN, TrackingMode.NONE);
+        var preview = message(TemplateCategory.MARKETING, MessageOrigin.TEST, TrackingMode.NONE);
+
+        // WHEN
+        var testLinks =
+                builder.unsubscribeLinks(preview, TOKENS, links, Map.of("preferenceKey", "real"))
+                        .orElseThrow();
+        var live =
+                builder.unsubscribeLinks(campaign, TOKENS, links, Map.of("preferenceKey", "a+b/?"))
+                        .orElseThrow();
+
+        // THEN
+        assertThat(testLinks.body()).isEqualTo("https://example.com/u/preview");
+        assertThat(testLinks.header()).isNull();
+        assertThat(live.body())
+                .isEqualTo("https://example.com/u/a%2Bb%2F%3F")
+                .isEqualTo(live.header());
+        assertThat(links.isOwn(live.body())).isTrue();
+        for (Object invalid :
+                java.util.List.of(
+                        "",
+                        ".",
+                        "..",
+                        "preview",
+                        "  ",
+                        12,
+                        "a".repeat(257),
+                        "é".repeat(43),
+                        "a\nb")) {
+            assertThat(
+                            builder.unsubscribeLinks(
+                                    campaign, TOKENS, links, Map.of("preferenceKey", invalid)))
+                    .isEmpty();
+        }
+        var transactional =
+                message(TemplateCategory.TRANSACTIONAL, MessageOrigin.API, TrackingMode.NONE);
+        assertThat(builder.unsubscribeLinks(transactional, TOKENS, links, Map.of())).isPresent();
+    }
+
+    @Test
+    void given_transactionalListUnsubscribeAndMissingAttribute_when_resolving_then_bestEffort() {
+        // GIVEN
+        var links =
+                new WorkspaceEmailLinks(
+                        new EmailLinkDefaults(TestProperties.defaults()),
+                        new EmailLinkTemplates(
+                                "https://example.com/p/{contact.attributes.prefs}?r={token}",
+                                null,
+                                null,
+                                null,
+                                null));
+        var builder = builder(true);
+        var transactional =
+                message(TemplateCategory.TRANSACTIONAL, MessageOrigin.API, TrackingMode.NONE);
+        var marketing =
+                message(TemplateCategory.MARKETING, MessageOrigin.CAMPAIGN, TrackingMode.NONE);
+
+        // WHEN
+        var missing = builder.unsubscribeLinks(transactional, TOKENS, links, Map.of());
+        var present =
+                builder.unsubscribeLinks(transactional, TOKENS, links, Map.of("prefs", "p-1"));
+        var blocked = builder.unsubscribeLinks(marketing, TOKENS, links, Map.of());
+
+        // THEN
+        assertThat(missing)
+                .hasValueSatisfying(resolved -> {
+                    assertThat(resolved.body()).isEmpty();
+                    assertThat(resolved.header()).isNull();
+                });
+        assertThat(present)
+                .hasValueSatisfying(resolved -> {
+                    assertThat(resolved.body()).startsWith("https://example.com/p/p-1?r=");
+                    assertThat(resolved.header()).isEqualTo(resolved.body());
+                });
+        assertThat(blocked).isEmpty();
     }
 
     private MessageContentBuilder builder(boolean transactionalListUnsubscribe) {

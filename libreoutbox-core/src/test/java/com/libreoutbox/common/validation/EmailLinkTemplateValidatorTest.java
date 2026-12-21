@@ -25,6 +25,103 @@ import org.junit.jupiter.params.provider.ValueSource;
 class EmailLinkTemplateValidatorTest {
 
     @ParameterizedTest
+    @EnumSource(EmailLink.class)
+    void given_messageReference_when_validating_then_onlyUnsubscribeLinksAllowIt(EmailLink link) {
+        // GIVEN
+        String template =
+                "https://example.org/{message.id}/{token}" + (link.indexed() ? "/{index}" : "");
+
+        // WHEN
+        var result = EmailLinkTemplateValidator.check(link, template, false);
+
+        // THEN
+        assertThat(result.isEmpty())
+                .isEqualTo(
+                        link == EmailLink.UNSUBSCRIBE || link == EmailLink.ONE_CLICK_UNSUBSCRIBE);
+    }
+
+    @ParameterizedTest
+    @EnumSource(EmailLink.class)
+    void given_attribute_when_validating_then_onlyUnsubscribeLinksAllowIt(EmailLink link) {
+        // GIVEN
+        String template = "https://example.com/u/{contact.attributes.key_2-x}";
+
+        // WHEN
+        var result = EmailLinkTemplateValidator.check(link, template, false);
+
+        // THEN
+        assertThat(result.isEmpty())
+                .isEqualTo(
+                        link == EmailLink.UNSUBSCRIBE || link == EmailLink.ONE_CLICK_UNSUBSCRIBE);
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "https://example.org/u/{message.id} | PLACEHOLDER_MISSING",
+                "https://example.org/u/{token}/{message.id}/{message.id} | PLACEHOLDER_DUPLICATE",
+                "https://{message.id}.example.org/u/{token} | PLACEHOLDER_IN_HOST",
+                "https://example.org/u/{token}#{message.id} | INVALID",
+                "https://example.org/u/{token}/{messageXid} | PLACEHOLDER_UNKNOWN",
+                "https://example.org/u/{tok{message.id}en} | PLACEHOLDER_UNKNOWN",
+                "https://{contact.attributes.key}.example.com/u | PLACEHOLDER_IN_HOST",
+                "https://example.com/{contact.attributes.key}/{contact.attributes.other}"
+                        + " | PLACEHOLDER_DUPLICATE",
+                "https://example.com/{contact.attributes.key}/{contact.attributes.key}"
+                        + " | PLACEHOLDER_DUPLICATE",
+                "https://example.com/{contact.attributes.key}/{token}/{token}"
+                        + " | PLACEHOLDER_DUPLICATE",
+                "https://example.com/{contact.attributes.key}?i={index} | PLACEHOLDER_UNKNOWN",
+                "https://example.com/{contact.attributes.key.nested} | PLACEHOLDER_UNKNOWN",
+                "https://example.com/{contact.attributes.} | PLACEHOLDER_UNKNOWN",
+                "https://example.com/{contact.attributes.key}#{token} | INVALID"
+            })
+    void given_invalidAttribute_when_validating_then_rejected(String template, String code) {
+        // WHEN
+        var result = EmailLinkTemplateValidator.check(EmailLink.UNSUBSCRIBE, template, false);
+
+        // THEN
+        assertThat(result).map(Problem::code).contains(code);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "https://api.example.org/email/preferences/{contact.attributes.emailPreferencesToken}"
+                + "/unsubscribe?emailReference={token}, UNSUBSCRIBE",
+        "https://example.org/u/{contact.attributes.key}?ref={message.id}, UNSUBSCRIBE",
+        "https://example.org/u/{contact.attributes.key}/{message.id}?t={token}, ONE_CLICK_UNSUBSCRIBE",
+        "https://example.com/u/{token}?k={contact.attributes.key}, ONE_CLICK_UNSUBSCRIBE",
+        "https://example.com/u/{contact.attributes.key}, ONE_CLICK_UNSUBSCRIBE"
+    })
+    void given_attributeAndToken_when_check_then_noProblem(String template, EmailLink link) {
+        // WHEN
+        Optional<Problem> problem = EmailLinkTemplateValidator.check(link, template, false);
+
+        // THEN
+        assertThat(problem).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = EmailLink.class,
+            names = {"UNSUBSCRIBE", "ONE_CLICK_UNSUBSCRIBE"},
+            mode = EnumSource.Mode.EXCLUDE)
+    void given_attributeAndTokenOnOtherLink_when_check_then_unknownPlaceholder(EmailLink link) {
+        // WHEN
+        Optional<Problem> problem =
+                EmailLinkTemplateValidator.check(
+                        link,
+                        "https://example.com/x/{token}/{index}?k={contact.attributes.key}",
+                        false);
+
+        // THEN
+        assertThat(problem)
+                .map(Problem::code)
+                .contains(EmailLinkTemplateValidator.PLACEHOLDER_UNKNOWN);
+    }
+
+    @ParameterizedTest
     @ValueSource(
             strings = {
                 "https://links.example.com/u/{token}",

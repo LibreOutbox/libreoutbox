@@ -5,9 +5,14 @@ package com.libreoutbox.common.links;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class LinkTemplateTest {
     private static final String TOKEN = "Ab-_09".repeat(7) + "x";
@@ -84,5 +89,93 @@ class LinkTemplateTest {
         assertThat(regexMeta).isFalse();
         assertThat(empty).isFalse();
         assertThat(longer).isFalse();
+    }
+
+    @Test
+    void given_attributeAndToken_when_expandFor_then_bothAreSubstitutedAndEncoded() {
+        // GIVEN
+        LinkTemplate template =
+                LinkTemplate.of(
+                        "https://api.example.org/p/{contact.attributes.prefs}/unsubscribe"
+                                + "?emailReference={token}");
+
+        // WHEN
+        Optional<String> url =
+                template.expandFor(TOKEN, UUID.randomUUID(), Map.of("prefs", "a/b c"));
+
+        // THEN
+        assertThat(template.attribute()).contains("prefs");
+        assertThat(url)
+                .contains(
+                        "https://api.example.org/p/a%2Fb%20c/unsubscribe?emailReference=" + TOKEN);
+        assertThat(template.matches(url.orElseThrow())).isTrue();
+    }
+
+    @ParameterizedTest
+    @MethodSource("unusableAttributes")
+    void given_unusableAttribute_when_expandFor_then_empty(Map<String, Object> attributes) {
+        // GIVEN
+        LinkTemplate template =
+                LinkTemplate.of("https://example.com/p/{contact.attributes.prefs}?r={token}");
+
+        // WHEN
+        Optional<String> url = template.expandFor(TOKEN, UUID.randomUUID(), attributes);
+
+        // THEN
+        assertThat(url).isEmpty();
+    }
+
+    static Stream<Map<String, Object>> unusableAttributes() {
+        return Stream.of(
+                Map.of(),
+                Map.of("prefs", 42),
+                Map.of("prefs", " "),
+                Map.of("prefs", WorkspaceEmailLinks.PREVIEW_TOKEN),
+                Map.of("prefs", ".."),
+                Map.of("prefs", "a\nb"),
+                Map.of("prefs", "x".repeat(LinkTemplate.MAX_ATTRIBUTE_LENGTH + 1)),
+                Map.of("prefs", "/".repeat(LinkTemplate.MAX_ATTRIBUTE_LENGTH / 3 + 1)));
+    }
+
+    @Test
+    void given_attributeTemplate_when_expandWithToken_then_tokenFillsEveryPlaceholder() {
+        // GIVEN
+        LinkTemplate template =
+                LinkTemplate.of("https://example.com/p/{contact.attributes.prefs}?r={token}");
+
+        // WHEN
+        String preview = template.expand(WorkspaceEmailLinks.PREVIEW_TOKEN);
+
+        // THEN
+        assertThat(preview).isEqualTo("https://example.com/p/preview?r=preview");
+    }
+
+    @Test
+    void given_messageReference_when_expanded_then_onlyDeliveryCarriesTheMessageId() {
+        // GIVEN
+        UUID id = UUID.randomUUID();
+        LinkTemplate template = LinkTemplate.of("https://example.org/u/{token}?ref={message.id}");
+
+        // WHEN
+        String delivery = template.expandFor(TOKEN, id, Map.of()).orElseThrow();
+        String preview = template.expand(WorkspaceEmailLinks.PREVIEW_TOKEN);
+
+        // THEN
+        assertThat(delivery).isEqualTo("https://example.org/u/" + TOKEN + "?ref=" + id);
+        assertThat(template.matches(delivery)).isTrue();
+        assertThat(preview).isEqualTo("https://example.org/u/preview?ref=preview");
+    }
+
+    @Test
+    void given_tokenOnlyTemplate_when_expandFor_then_attributesAreIgnored() {
+        // GIVEN
+        LinkTemplate template = LinkTemplate.of("https://example.com/u/{token}");
+
+        // WHEN
+        Optional<String> url = template.expandFor(TOKEN, UUID.randomUUID(), Map.of());
+
+        // THEN
+        assertThat(template.attribute()).isEmpty();
+        assertThat(url).contains("https://example.com/u/" + TOKEN);
     }
 }
