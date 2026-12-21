@@ -21,7 +21,7 @@ logbook = "4.2.0"
 flowable = "8.0.0"
 opentelemetry-instrumentation = "2.34.0-alpha"
 # Must match the OpenTelemetry version managed by Spring Boot; aligns the alpha (incubator) artifacts.
-opentelemetry-alpha = "1.68.0-alpha"
+opentelemetry-alpha = "1.69.0-alpha"
 # MCP server (streamable HTTP, stateless) on the MCP Java SDK.
 spring-ai = "2.1.0"
 
