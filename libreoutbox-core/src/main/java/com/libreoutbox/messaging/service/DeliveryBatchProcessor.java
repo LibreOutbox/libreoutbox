@@ -24,7 +24,9 @@ import com.libreoutbox.providers.provider.EmailProviders;
 import com.libreoutbox.templates.model.RenderRequest;
 import com.libreoutbox.templates.model.RenderResult;
 import com.libreoutbox.templates.service.TemplateRenderingService;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -63,6 +65,7 @@ public class DeliveryBatchProcessor {
     private final EmailProviders providerTypes;
     private final DeliveryOutcomes outcomes;
     private final RetryPolicy retryPolicy;
+    private final Clock clock;
 
     /** A rendered message waiting for its send result. */
     private record Pending(Ready ready, BuiltEmail built, OutboundEmail email) {}
@@ -88,7 +91,9 @@ public class DeliveryBatchProcessor {
 
     private List<Pending> render(Prepared prepared, List<DeliveryOutcome> results) {
         Map<UUID, List<Ready>> byRevision = new LinkedHashMap<>();
-        prepared.ready()
+        Instant now = clock.instant();
+        prepared.ready().stream()
+                .filter(ready -> !expired(ready, now, results))
                 .forEach(ready ->
                         byRevision
                                 .computeIfAbsent(
@@ -238,8 +243,27 @@ public class DeliveryBatchProcessor {
         return headers;
     }
 
+    private static boolean expired(Ready ready, Instant now, List<DeliveryOutcome> results) {
+        Instant deadline = ready.message().getExpiresAt();
+        if (deadline == null || deadline.isAfter(now)) {
+            return false;
+        }
+
+        results.add(
+                new DeliveryOutcome.Stopped(
+                        ready.message().getId(), MessageStatus.CANCELLED, "MESSAGE_EXPIRED", null));
+        return true;
+    }
+
     private void send(
             EmailConnection provider, List<Pending> pending, List<DeliveryOutcome> results) {
+        // Rendering can span the deadline. Check again immediately before submission.
+        Instant now = clock.instant();
+        pending.removeIf(item -> expired(item.ready(), now, results));
+        if (pending.isEmpty()) {
+            return;
+        }
+
         List<SendResult> sent =
                 providerTypes.send(provider, pending.stream().map(Pending::email).toList());
 

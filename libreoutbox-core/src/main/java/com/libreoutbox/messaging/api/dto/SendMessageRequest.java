@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -40,4 +41,13 @@ public record SendMessageRequest(
                                 "Open and click tracking for this email; defaults to the"
                                         + " workspace's tracking settings for the template's"
                                         + " category")
-                @Nullable TrackingOverrideRequest tracking) {}
+                @Nullable TrackingOverrideRequest tracking,
+        @Schema(
+                        description =
+                                "Optional deadline (ISO-8601 instant) that must be in the future."
+                                        + " An email still queued at or after it is cancelled"
+                                        + " with MESSAGE_EXPIRED before provider handoff,"
+                                        + " including between retries. A replay with the"
+                                        + " idempotency key of an accepted email returns it even"
+                                        + " after the deadline passed")
+                @Nullable Instant expiresAt) {}

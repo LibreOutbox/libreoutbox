@@ -31,6 +31,12 @@ public record MessageResponse(
         @Nullable UUID campaignId,
         @Nullable UUID providerId,
         @Nullable String idempotencyKey,
+        @Schema(
+                        description =
+                                "Deadline for handing the message to a provider; a message still"
+                                        + " queued then is cancelled with MESSAGE_EXPIRED. Null"
+                                        + " without a deadline")
+                @Nullable Instant expiresAt,
         int attempts,
         @Nullable Instant nextAttemptAt,
         @Nullable String providerMessageId,

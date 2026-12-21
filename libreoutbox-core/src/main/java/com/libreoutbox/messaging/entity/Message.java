@@ -72,6 +72,13 @@ public class Message extends WorkspaceScopedEntity {
     @Column(name = "idempotency_key", length = 200)
     private String idempotencyKey;
 
+    @Column(name = "expires_at")
+    private Instant expiresAt;
+
+    public void expireAt(Instant deadline) {
+        this.expiresAt = deadline;
+    }
+
     @Column(name = "request_hash", nullable = false, length = 64)
     private String requestHash;
 

@@ -89,10 +89,15 @@ public class MessageTools implements McpToolSet {
                                             + " links (password resets, sign-in links)",
                             required = false)
                     @Valid
-                    TrackingOverrideRequest tracking) {
+                    TrackingOverrideRequest tracking,
+            @McpToolParam(
+                            description = "Optional ISO-8601 deadline for provider handoff",
+                            required = false)
+                    Instant expiresAt) {
         return messages.send(
                 workspaceId,
-                new SendMessageRequest(template, to, data, idempotencyKey, null, tracking));
+                new SendMessageRequest(
+                        template, to, data, idempotencyKey, null, tracking, expiresAt));
     }
 
     @McpTool(
@@ -153,10 +158,11 @@ public class MessageTools implements McpToolSet {
             name = "get_email_status",
             title = "Get email status",
             description =
-                    "Get an email's delivery status, safe error code and how its opens and clicks"
-                            + " are tracked (openTracking, clickTracking: NONE, LIBREOUTBOX or"
-                            + " PROVIDER). SENT means the provider accepted it; delivery, opens and"
-                            + " clicks are in get_email_lifecycle.",
+                    "Get an email's delivery status, safe error code, its deadline (expiresAt; a"
+                            + " still queued email is cancelled then with MESSAGE_EXPIRED) and how"
+                            + " its opens and clicks are tracked (openTracking, clickTracking: NONE,"
+                            + " LIBREOUTBOX or PROVIDER). SENT means the provider accepted it;"
+                            + " delivery, opens and clicks are in get_email_lifecycle.",
             annotations =
                     @McpTool.McpAnnotations(
                             readOnlyHint = true,
