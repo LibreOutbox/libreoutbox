@@ -29,6 +29,50 @@ class GlobalExceptionHandlerTest {
     private final MockHttpServletRequest request =
             new MockHttpServletRequest("POST", "/api/v1/contacts");
 
+    @ParameterizedTest
+    @CsvSource({
+        "/api/v1/provider-feedback/, token",
+        "/api/u/, token",
+        "/api/t/o/, token",
+        "/api/t/c/, token/3"
+    })
+    void given_emailLink_when_errorCreated_then_credentialIsOmitted(String route, String value) {
+        // GIVEN
+        request.setRequestURI(route + value);
+
+        // WHEN
+        ErrorResponse response =
+                new ErrorResponses(Clock.fixed(NOW, ZoneOffset.UTC))
+                        .create(ErrorCode.BAD_REQUEST, request);
+
+        // THEN
+        assertThat(response.path()).isEqualTo(route + "[redacted]");
+    }
+
+    @Test
+    void given_contextPath_when_emailLinkErrorCreated_then_credentialIsOmitted() {
+        // WHEN
+        String path = ErrorResponses.safePath("/outbox", "/outbox/api/u/token");
+
+        // THEN
+        assertThat(path).isEqualTo("/outbox/api/u/[redacted]");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "/api/v1/contacts/u/2",
+        "/api/v1/templates/t/o/welcome",
+        "/other/api/u/token",
+        "/u/token"
+    })
+    void given_pathOnlyContainingEmailRoute_when_errorCreated_then_pathIsKept(String path) {
+        // WHEN
+        String safe = ErrorResponses.safePath("", path);
+
+        // THEN
+        assertThat(safe).isEqualTo(path);
+    }
+
     @AfterEach
     void clearMdc() {
         MDC.clear();
