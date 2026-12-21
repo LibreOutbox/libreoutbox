@@ -32,7 +32,9 @@ import org.springframework.stereotype.Component;
  *       List-Unsubscribe} header or an HTML attribute (non-ASCII must be percent-encoded);
  *   <li>an absolute URL with a host, without user information or fragment;
  *   <li>{@code {token}} exactly once, {@code {index}} exactly once in click tracking templates and
- *       nowhere else, no other {@code {...}}; placeholders only in the path or query.
+ *       nowhere else; unsubscribe links may instead (or as well) contain one {@code
+ *       {contact.attributes.<key>}} and optionally {@code {message.id}}, each placeholder at most
+ *       once; no other {@code {...}}; placeholders only in the path or query.
  * </ul>
  *
  * <p>LibreOutbox does not verify that the workspace owns the template's domain: templates are set
@@ -106,25 +108,45 @@ public class EmailLinkTemplateValidator {
     }
 
     private static Optional<Problem> checkPlaceholders(EmailLink link, String template) {
-        int tokens = occurrences(template, LinkTemplate.TOKEN);
-        int indexes = occurrences(template, LinkTemplate.INDEX);
-        String rest = template.replace(LinkTemplate.TOKEN, "").replace(LinkTemplate.INDEX, "");
+        boolean unsubscribe =
+                link == EmailLink.UNSUBSCRIBE || link == EmailLink.ONE_CLICK_UNSUBSCRIBE;
+        String required =
+                switch (link) {
+                    case ONE_CLICK_UNSUBSCRIBE, UNSUBSCRIBE ->
+                            "{token} and/or one {contact.attributes.key}";
+                    case CLICK_TRACKING -> "{token} and {index}";
+                    default -> "{token}";
+                };
+        int attributes =
+                unsubscribe
+                        ? (int) LinkTemplate.CONTACT_ATTRIBUTE.matcher(template).results().count()
+                        : 0;
+        String withoutAttributes =
+                unsubscribe
+                        ? LinkTemplate.CONTACT_ATTRIBUTE.matcher(template).replaceAll("a")
+                        : template;
+        int messageIds = unsubscribe ? occurrences(withoutAttributes, LinkTemplate.MESSAGE_ID) : 0;
+        String credentials =
+                unsubscribe
+                        ? withoutAttributes.replace(LinkTemplate.MESSAGE_ID, "m")
+                        : withoutAttributes;
+        int tokens = occurrences(credentials, LinkTemplate.TOKEN);
+        int indexes = occurrences(credentials, LinkTemplate.INDEX);
+        String rest = credentials.replace(LinkTemplate.TOKEN, "t").replace(LinkTemplate.INDEX, "0");
 
         if (rest.indexOf('{') >= 0 || rest.indexOf('}') >= 0 || (!link.indexed() && indexes > 0)) {
             return problem(
                     PLACEHOLDER_UNKNOWN,
-                    link.indexed()
-                            ? "may only contain the placeholders {token} and {index}"
-                            : "may only contain the placeholder {token}");
+                    "allowed placeholders: "
+                            + required
+                            + (unsubscribe ? ", optionally {message.id}" : ""));
         }
 
-        if (tokens == 0 || (link.indexed() && indexes == 0)) {
-            return problem(
-                    PLACEHOLDER_MISSING,
-                    link.indexed() ? "must contain {token} and {index}" : "must contain {token}");
+        if (tokens + attributes == 0 || (link.indexed() && indexes == 0)) {
+            return problem(PLACEHOLDER_MISSING, "must contain " + required);
         }
 
-        if (tokens > 1 || indexes > 1) {
+        if (tokens > 1 || indexes > 1 || attributes > 1 || messageIds > 1) {
             return problem(PLACEHOLDER_DUPLICATE, "must contain each placeholder only once");
         }
 
@@ -146,7 +168,11 @@ public class EmailLinkTemplateValidator {
         try {
             uri =
                     new URI(
-                            template.replace(LinkTemplate.TOKEN, "t")
+                            LinkTemplate.CONTACT_ATTRIBUTE
+                                    .matcher(template)
+                                    .replaceAll("a")
+                                    .replace(LinkTemplate.TOKEN, "t")
+                                    .replace(LinkTemplate.MESSAGE_ID, "m")
                                     .replace(LinkTemplate.INDEX, "0"));
         } catch (URISyntaxException exception) {
             return problem(INVALID, "must be a valid URL");

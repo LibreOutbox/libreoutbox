@@ -32,6 +32,10 @@ final class RequestHashes {
         canonical.put("variables", command.variables());
 
         // Only present when set, so hashes of requests without an override stay unchanged.
+        if (command.expiresAt() != null) {
+            canonical.put("expiresAt", command.expiresAt().toString());
+        }
+
         if (!TrackingOverride.NONE.equals(command.tracking())) {
             canonical.put("trackOpens", command.tracking().opens());
             canonical.put("trackClicks", command.tracking().clicks());

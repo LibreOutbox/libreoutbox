@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.libreoutbox.contacts.model.ContactUnsubscribedEvent;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.contacts.service.SuppressionService;
 import com.libreoutbox.messaging.entity.Message;
@@ -106,7 +107,9 @@ class MessageFeedbackApplierTest {
         // THEN
         verify(recorder).record(message, MessageEventType.DELIVERED, NOW, EventSource.PROVIDER);
         verify(counters).count(any(), isNull(), eq(CounterMetric.DELIVERED));
-        verify(unsubscribes).unsubscribe(message, EventSource.PROVIDER);
+        verify(unsubscribes)
+                .unsubscribe(
+                        message, EventSource.PROVIDER, ContactUnsubscribedEvent.Source.PROVIDER);
     }
 
     @Test

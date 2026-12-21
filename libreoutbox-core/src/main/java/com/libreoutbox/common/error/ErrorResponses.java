@@ -6,6 +6,7 @@ package com.libreoutbox.common.error;
 import com.libreoutbox.common.api.dto.ErrorDetail;
 import com.libreoutbox.common.api.dto.ErrorResponse;
 import com.libreoutbox.common.api.dto.FieldErrorResponse;
+import com.libreoutbox.common.web.ApiPaths;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -29,6 +30,12 @@ public class ErrorResponses {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+    /** Public routes whose next path segment is a credential (a message or webhook token). */
+    private static final List<String> TOKEN_ROUTES =
+            List.of("/v1/provider-feedback/", "/u/", "/t/o/", "/t/c/").stream()
+                    .map(route -> ApiPaths.API + route)
+                    .toList();
+
     private final Clock clock;
 
     public ErrorResponses(Clock clock) {
@@ -36,7 +43,7 @@ public class ErrorResponses {
     }
 
     public ErrorResponse create(ErrorCode code, HttpServletRequest request) {
-        return create(code, code.defaultMessage(), null, List.of(), request.getRequestURI());
+        return create(code, code.defaultMessage(), null, List.of(), request);
     }
 
     public ErrorResponse create(
@@ -44,12 +51,49 @@ public class ErrorResponses {
             String message,
             String details,
             List<FieldErrorResponse> fields,
+            HttpServletRequest request) {
+        return create(code, message, details, fields, request, request.getRequestURI());
+    }
+
+    /**
+     * Creates an error for a path other than the request's own URI.
+     *
+     * @param path the request URI to report, including the servlet context path (the original URI
+     *     when the servlet container forwarded to its error page)
+     */
+    public ErrorResponse create(
+            ErrorCode code,
+            String message,
+            String details,
+            List<FieldErrorResponse> fields,
+            HttpServletRequest request,
             String path) {
         return new ErrorResponse(
                 new ErrorDetail(code.name(), message, details, List.copyOf(fields)),
                 clock.instant(),
-                path,
+                safePath(request.getContextPath(), path),
                 MDC.get(TRACE_ID_KEY));
+    }
+
+    /**
+     * Public email URLs carry credentials. Keep only the route in every error representation. A
+     * route matches only at the start of the path below the context path, so other paths that
+     * merely contain one stay whole.
+     */
+    static String safePath(String contextPath, String path) {
+        if (path == null) {
+            return null;
+        }
+
+        String route = path.startsWith(contextPath) ? path.substring(contextPath.length()) : path;
+        for (String prefix : TOKEN_ROUTES) {
+            if (route.startsWith(prefix)) {
+                return path.substring(0, path.length() - route.length() + prefix.length())
+                        + "[redacted]";
+            }
+        }
+
+        return path;
     }
 
     public ResponseEntity<ErrorResponse> entity(
@@ -60,7 +104,7 @@ public class ErrorResponses {
             HttpServletRequest request) {
         return ResponseEntity.status(code.status())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(create(code, message, details, fields, request.getRequestURI()));
+                .body(create(code, message, details, fields, request));
     }
 
     /** Writes the error with its default message, for servlet filters. */
@@ -79,7 +123,6 @@ public class ErrorResponses {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
         MAPPER.writeValue(
-                response.getOutputStream(),
-                create(code, message, null, List.of(), request.getRequestURI()));
+                response.getOutputStream(), create(code, message, null, List.of(), request));
     }
 }

@@ -309,7 +309,9 @@ class ProviderFeedbackIntegrationTest extends MessagingTestBase {
 
         // WHEN
         // THEN
-        mvc.perform(webhook(path, "Bearer wrong", body)).andExpect(status().isUnauthorized());
+        mvc.perform(webhook(path, "Bearer wrong", body))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.path").value("/api/v1/provider-feedback/[redacted]"));
         mvc.perform(webhook(path, "Bearer " + WEBHOOK_TOKEN, "not json"))
                 .andExpect(status().isBadRequest());
         mvc.perform(webhook("/api/v1/provider-feedback/" + "x".repeat(43), null, body))

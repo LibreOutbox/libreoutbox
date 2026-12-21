@@ -13,6 +13,7 @@ import com.libreoutbox.common.security.CurrentPrincipal;
 import com.libreoutbox.contacts.api.dto.ContactResponse;
 import com.libreoutbox.contacts.api.dto.CreateContactRequest;
 import com.libreoutbox.contacts.api.dto.UpdateContactRequest;
+import com.libreoutbox.contacts.model.ContactUnsubscribedEvent.Source;
 import com.libreoutbox.contacts.service.ContactService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -127,7 +128,10 @@ public class ContactController {
             summary = "Update a contact",
             description =
                     "Partial update. Attributes are merged per top-level key and a key set to"
-                            + " null removes it; an empty externalId removes the external id.")
+                            + " null removes it; an empty externalId removes the external id."
+                            + " Withdrawing consent (subscribed: false) records a"
+                            + " contact.unsubscribed event with source API for API keys and"
+                            + " DASHBOARD for signed-in users.")
     @ApiResponse(responseCode = "200", description = "The updated contact")
     @ApiResponse(
             responseCode = "400",
@@ -149,7 +153,11 @@ public class ContactController {
     @PatchMapping("/{id}")
     public ContactResponse update(
             @PathVariable UUID id, @Valid @RequestBody UpdateContactRequest request) {
-        return contacts.update(CurrentPrincipal.workspaceId(), id, request);
+        return contacts.update(
+                CurrentPrincipal.workspaceId(),
+                id,
+                request,
+                Source.of(CurrentPrincipal.get().type()));
     }
 
     @Operation(

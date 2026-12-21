@@ -66,6 +66,7 @@ class SuppressionIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.status").value("COMPLAINED"))
                 .andExpect(jsonPath("$.subscribed").value(false));
         mvc.perform(owner.get("/api/v1/events?name=contact.unsubscribed"))
+                .andExpect(jsonPath("$.items[0].data.source").value("COMPLAINT"))
                 .andExpect(jsonPath("$.items.length()").value(1));
     }
 

@@ -6,6 +6,7 @@ package com.libreoutbox.sequences.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,8 @@ import com.libreoutbox.common.config.TestProperties;
 import com.libreoutbox.contacts.model.ContactSnapshot;
 import com.libreoutbox.contacts.model.ContactStatus;
 import com.libreoutbox.contacts.service.ContactService;
+import com.libreoutbox.events.model.EventRecorded;
+import com.libreoutbox.events.service.EventService;
 import com.libreoutbox.sequences.engine.ProcessVariables;
 import com.libreoutbox.sequences.engine.StepExecutor;
 import com.libreoutbox.sequences.engine.StepExecutors;
@@ -50,6 +53,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class SequenceStepRunnerTest {
@@ -76,6 +80,7 @@ class SequenceStepRunnerTest {
     private final ContactService contacts = mock(ContactService.class);
     private final StepExecutor executor = mock(StepExecutor.class);
     private final StepExecutors executors = mock(StepExecutors.class);
+    private final EventService events = mock(EventService.class);
     private final SequenceStepRunner runner =
             new SequenceStepRunner(
                     runs,
@@ -85,6 +90,8 @@ class SequenceStepRunnerTest {
                     definitions,
                     contacts,
                     executors,
+                    events,
+                    mock(ApplicationEventPublisher.class),
                     Clock.fixed(NOW, ZoneOffset.UTC),
                     TestProperties.defaults());
 
@@ -299,6 +306,114 @@ class SequenceStepRunnerTest {
         assertThat(run.getStatus()).isEqualTo(RunStatus.ACTIVE);
         verify(waits).deleteOfRun(WORKSPACE, run.getId());
         verify(executor).resume(any(), any());
+    }
+
+    @Test
+    void given_earlierSegment_when_executeNonWaitStep_then_segmentRestartsNow() {
+        // GIVEN
+        SequenceRun run = run(null);
+        ReflectionTestUtils.setField(run, "eventsSince", NOW.minus(Duration.ofDays(2)));
+
+        // WHEN
+        execute(run, new StepResult.Advance(StepOutcome.SENT, "next", null));
+
+        // THEN
+        assertThat(run.getEventsSince()).isEqualTo(NOW);
+    }
+
+    @Test
+    void given_triggeredRun_when_executeFirstNonWaitStep_then_segmentStartsAtThatStep() {
+        // GIVEN
+        SequenceRun run = run(null);
+        run.triggeredBy(UUID.randomUUID(), NOW.minus(Duration.ofMinutes(5)));
+
+        // WHEN
+        execute(run, new StepResult.Advance(StepOutcome.SENT, "next", null));
+
+        // THEN
+        assertThat(run.getEventsSince()).isEqualTo(NOW);
+    }
+
+    @Test
+    void given_storedEventAtTimeout_when_timeOut_then_receivedWithEventConsumed() {
+        // GIVEN
+        SequenceRun run = run(null);
+        ReflectionTestUtils.setField(run, "eventsSince", NOW.minus(Duration.ofHours(1)));
+        Instant timeoutAt = NOW;
+        run.waitForEvent("order.paid", timeoutAt);
+        EventRecorded paid = paid(NOW.minus(Duration.ofMinutes(10)));
+        when(events.firstForWait(
+                        WORKSPACE,
+                        CONTACT_ID,
+                        "order.paid",
+                        "order-7",
+                        NOW.minus(Duration.ofHours(1)),
+                        timeoutAt,
+                        List.of(run.getId())))
+                .thenReturn(Optional.of(paid));
+        when(executor.resume(any(), any()))
+                .thenReturn(new StepResult.Advance(StepOutcome.RECEIVED, "next", null));
+
+        // WHEN
+        StepDecision decision = runner.timeOut(WORKSPACE, run.getId(), "step");
+
+        // THEN
+        verify(executor).resume(any(), eq(StepOutcome.RECEIVED));
+        assertThat(decision.variables())
+                .containsEntry(ProcessVariables.OUTCOME, StepOutcome.RECEIVED.name());
+        assertThat(run.excludedEvents()).containsExactly(paid.eventUuid());
+        assertThat(run.getEventSnapshot()).containsEntry("name", "order.paid");
+        assertThat(run.getEventsSince()).isEqualTo(NOW);
+        assertThat(run.getStatus()).isEqualTo(RunStatus.ACTIVE);
+    }
+
+    @Test
+    void given_noStoredEventAtTimeout_when_timeOut_then_timedOutAndSegmentRestarts() {
+        // GIVEN
+        SequenceRun run = run(null);
+        ReflectionTestUtils.setField(run, "eventsSince", NOW.minus(Duration.ofHours(1)));
+        run.waitForEvent("order.paid", NOW);
+        when(events.firstForWait(any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(Optional.empty());
+        when(executor.resume(any(), any()))
+                .thenReturn(new StepResult.Advance(StepOutcome.TIMED_OUT, "next", null));
+
+        // WHEN
+        StepDecision decision = runner.timeOut(WORKSPACE, run.getId(), "step");
+
+        // THEN
+        verify(executor).resume(any(), eq(StepOutcome.TIMED_OUT));
+        assertThat(decision.variables())
+                .containsEntry(ProcessVariables.OUTCOME, StepOutcome.TIMED_OUT.name());
+        assertThat(run.getEventsSince()).isEqualTo(NOW);
+    }
+
+    @Test
+    void given_runNoLongerWaiting_when_timeOut_then_storedEventsNotChecked() {
+        // GIVEN
+        SequenceRun run = run(null);
+        when(executor.resume(any(), any()))
+                .thenReturn(new StepResult.Advance(StepOutcome.TIMED_OUT, "next", null));
+
+        // WHEN
+        runner.timeOut(WORKSPACE, run.getId(), "step");
+
+        // THEN
+        verify(events, never()).firstForWait(any(), any(), any(), any(), any(), any(), any());
+        verify(executor).resume(any(), eq(StepOutcome.TIMED_OUT));
+    }
+
+    private static EventRecorded paid(Instant storedAt) {
+        return new EventRecorded(
+                WORKSPACE,
+                "evt-paid",
+                UUID.randomUUID(),
+                "order.paid",
+                CONTACT_ID,
+                "order-7",
+                Map.of("amount", 10),
+                storedAt,
+                storedAt);
     }
 
     @Test

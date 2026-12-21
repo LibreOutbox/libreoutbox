@@ -31,6 +31,7 @@ public final class MessageMapper {
                 message.getCampaignId(),
                 message.getProviderId(),
                 message.getIdempotencyKey(),
+                message.getExpiresAt(),
                 message.getAttempts(),
                 message.getNextAttemptAt(),
                 message.getProviderMessageId(),

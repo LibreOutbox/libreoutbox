@@ -39,6 +39,7 @@ public class SequenceStepDelegate implements JavaDelegate {
                     case RECEIVED -> runner.resume(workspaceId, runId, step, StepOutcome.RECEIVED);
                     case TIMED_OUT ->
                             runner.resume(workspaceId, runId, step, StepOutcome.TIMED_OUT);
+                    case LAPSED -> runner.timeOut(workspaceId, runId, step);
                     default ->
                             throw new IllegalStateException(
                                     "Not a step task: " + execution.getCurrentActivityId());

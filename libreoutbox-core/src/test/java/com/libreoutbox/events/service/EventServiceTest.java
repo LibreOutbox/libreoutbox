@@ -219,7 +219,9 @@ class EventServiceTest {
 
         // THEN
         assertThat(id).isNotNull();
-        verify(publisher).publishEvent(any(EventRecorded.class));
+        ArgumentCaptor<EventRecorded> published = ArgumentCaptor.forClass(EventRecorded.class);
+        verify(publisher).publishEvent(published.capture());
+        assertThat(published.getValue().storedAt()).isEqualTo(NOW);
         verify(events, never()).saveAndFlush(any());
     }
 

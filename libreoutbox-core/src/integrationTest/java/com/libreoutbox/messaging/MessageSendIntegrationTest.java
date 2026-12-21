@@ -12,6 +12,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.libreoutbox.support.Api;
 import com.libreoutbox.support.Bodies;
 import jakarta.mail.internet.MimeMessage;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -513,6 +516,100 @@ class MessageSendIntegrationTest extends MessagingTestBase {
         cancelled.andExpect(status().isNotFound());
         listed.andExpect(jsonPath("$.items.length()").value(0));
         assertThat(statusOf(owner, id)).isEqualTo("QUEUED");
+    }
+
+    @Test
+    void given_expiredMessage_when_workerRuns_then_cancelledWithoutSubmission() throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        smtpProvider(owner);
+        welcomeTemplate(owner);
+        String body = expiringBody(Instant.now().plus(Duration.ofHours(1)));
+        UUID id =
+                Bodies.id(
+                        mvc.perform(owner.post("/api/v1/messages").content(body))
+                                .andExpect(status().isAccepted()));
+        jdbc.update(
+                "update libreoutbox.messages set expires_at = ? where id = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)),
+                id);
+
+        // WHEN
+        deliverAll();
+
+        // THEN
+        assertThat(received()).isEmpty();
+        mvc.perform(owner.get("/api/v1/messages/{id}", id))
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.errorCode").value("MESSAGE_EXPIRED"))
+                .andExpect(jsonPath("$.expiresAt").isNotEmpty());
+        mvc.perform(owner.post("/api/v1/messages").content(body))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.id").value(id.toString()));
+        mvc.perform(owner.post("/api/v1/messages").content(idempotentBody("A-17")))
+                .andExpect(status().isConflict());
+    }
+
+    @ParameterizedTest
+    @MethodSource("pastDeadlines")
+    void given_deadlineNotInFuture_when_send_then_validationFailed(Instant deadline)
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        smtpProvider(owner);
+        welcomeTemplate(owner);
+
+        // WHEN
+        ResultActions result =
+                mvc.perform(owner.post("/api/v1/messages").content(expiringBody(deadline)));
+
+        // THEN
+        result.andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.fields[0].field").value("expiresAt"));
+        mvc.perform(owner.get("/api/v1/messages")).andExpect(jsonPath("$.items", hasSize(0)));
+    }
+
+    static List<Instant> pastDeadlines() {
+        return List.of(Instant.parse("2000-01-01T00:00:00Z"), Instant.now().minusSeconds(5));
+    }
+
+    @Test
+    void given_acceptedMessageWhoseDeadlinePassed_when_replayed_then_existingMessageReturned()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        smtpProvider(owner);
+        welcomeTemplate(owner);
+        Instant deadline = Instant.now().plusMillis(500);
+        String body = expiringBody(deadline);
+        UUID id =
+                Bodies.id(
+                        mvc.perform(owner.post("/api/v1/messages").content(body))
+                                .andExpect(status().isAccepted()));
+        Thread.sleep(Math.max(0, Duration.between(Instant.now(), deadline).toMillis() + 50));
+
+        // WHEN
+        ResultActions replay = mvc.perform(owner.post("/api/v1/messages").content(body));
+
+        // THEN
+        replay.andExpect(status().isAccepted()).andExpect(jsonPath("$.id").value(id.toString()));
+        mvc.perform(owner.get("/api/v1/messages/{id}", id))
+                .andExpect(jsonPath("$.expiresAt").isNotEmpty());
+    }
+
+    private static String expiringBody(Instant deadline) {
+        return Bodies.json(
+                "template",
+                "welcome",
+                "to",
+                Map.of("email", "ada@example.com"),
+                "data",
+                Map.of("orderId", "A-17"),
+                "idempotencyKey",
+                "order-17",
+                "expiresAt",
+                deadline.toString());
     }
 
     private static String idempotentBody(String orderId) {

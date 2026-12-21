@@ -40,7 +40,7 @@ public class ServletErrorController implements ErrorController {
         String path = uri == null ? request.getRequestURI() : uri.toString();
 
         return ResponseEntity.status(code.status())
-                .body(errors.create(code, code.defaultMessage(), null, List.of(), path));
+                .body(errors.create(code, code.defaultMessage(), null, List.of(), request, path));
     }
 
     private static int status(HttpServletRequest request) {

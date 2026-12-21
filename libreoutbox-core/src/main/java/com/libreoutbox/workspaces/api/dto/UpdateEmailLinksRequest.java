@@ -27,7 +27,17 @@ import org.jspecify.annotations.Nullable;
                         + " absolute https URL (http only for loopback hosts or when the instance"
                         + " allows private networks) of at most 500 printable ASCII characters,"
                         + " without user information or fragment, with {token} exactly once in the"
-                        + " path or query; clickTrackingUrl also needs {index} exactly once. No"
+                        + " path or query. Unsubscribe URLs may contain one"
+                        + " {contact.attributes.<key>} (a top-level contact attribute) instead of"
+                        + " or next to {token}, for an opt-out page of your own application; the"
+                        + " value must be a nonblank string of at most 256 characters, also after"
+                        + " URL encoding. Without a usable value, a marketing email fails"
+                        + " (UNSUBSCRIBE_ATTRIBUTE_INVALID) and a transactional email is sent"
+                        + " omitting any unresolved links. Both unsubscribe URLs also accept"
+                        + " one {message.id} in the path or query. It is the message's UUID and"
+                        + " only identifies the email; it never authorizes an opt-out. Click"
+                        + " tracking also"
+                        + " needs {index} exactly once. No"
                         + " other {...} placeholders. Field error codes: LENGTH, INVALID,"
                         + " INSECURE_URL, PLACEHOLDER_MISSING, PLACEHOLDER_DUPLICATE,"
                         + " PLACEHOLDER_UNKNOWN, PLACEHOLDER_IN_HOST.")
@@ -43,7 +53,9 @@ public class UpdateEmailLinksRequest {
     @Schema(
             maxLength = 500,
             example = "https://links.example.com/one-click-unsubscribe?token={token}",
-            description = "List-Unsubscribe one-click (POST) URL with {token}")
+            description =
+                    "List-Unsubscribe one-click (POST) URL with {token}, one"
+                            + " {contact.attributes.<key>} or both, optionally with {message.id}")
     public @Size(max = 500) @Nullable String getOneClickUnsubscribeUrl() {
         return sent.get(EmailLink.ONE_CLICK_UNSUBSCRIBE);
     }
@@ -56,8 +68,9 @@ public class UpdateEmailLinksRequest {
             maxLength = 500,
             example = "https://links.example.com/unsubscribe?token={token}",
             description =
-                    "Unsubscribe link of the email body ({{unsubscribeUrl}}) with {token}; unset,"
-                            + " it uses oneClickUnsubscribeUrl when that is set")
+                    "Unsubscribe link of the email body ({{unsubscribeUrl}}) with {token}, one"
+                            + " {contact.attributes.<key>} or both, optionally with {message.id}"
+                            + "; unset, it uses oneClickUnsubscribeUrl when that is set")
     public @Size(max = 500) @Nullable String getUnsubscribeUrl() {
         return sent.get(EmailLink.UNSUBSCRIBE);
     }

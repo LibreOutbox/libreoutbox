@@ -130,6 +130,11 @@ public final class McpGuides {
               EXIT {reason}
             - Every step must be reachable from start, and every loop must pass through a DELAY
               or WAIT_FOR_EVENT step. Waits and maxLifetime are at most a year and two years.
+            - WAIT_FOR_EVENT also uses a matching event stored before the wait started, if the
+              run has not used it yet and it was stored since the step before the wait began: the
+              previous non-wait step, the previous wait's resolution, or the trigger event (the
+              run's start) for a wait right after the trigger. The trigger event itself and events
+              used by earlier waits never count.
 
             Example: welcome email, wait two days, then a tip unless the user upgraded:
             {"trigger": {"type": "EVENT", "event": "user.signed_up"}, "start": "welcome",

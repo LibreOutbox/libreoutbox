@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  *       suppressed}
  *   <li>{@code DELAY}: {@code duration}, branch {@code next}
  *   <li>{@code WAIT_FOR_EVENT}: {@code event}, {@code timeout}, branches {@code received}, {@code
- *       timedOut}
+ *       timedOut}; which events a wait can use is described by {@link #EVENT_DESCRIPTION}
  *   <li>{@code CONDITION}: {@code condition} (a predicate), branches {@code yes}, {@code no}
  *   <li>{@code WEBHOOK}: {@code webhook} (endpoint key), {@code method} (POST, PUT or PATCH;
  *       default POST), branches {@code next}, {@code failed}
@@ -45,7 +45,7 @@ public record StepDefinition(
         @Nullable String failed,
         @Nullable String suppressed,
         @Schema(example = "P2D") @IsoDuration @Nullable String duration,
-        @Schema(example = "plan.upgraded")
+        @Schema(description = StepDefinition.EVENT_DESCRIPTION, example = "plan.upgraded")
                 @Pattern(regexp = EventNames.PATTERN, message = EventNames.MESSAGE)
                 @Nullable String event,
         @Schema(example = "P7D") @IsoDuration @Nullable String timeout,
@@ -60,6 +60,19 @@ public record StepDefinition(
         @ContactAttributes @Nullable Map<String, Object> attributes,
         @Nullable Boolean subscribed,
         @Size(max = 200) @Nullable String reason) {
+
+    /** The API description of {@code event}: which events a {@code WAIT_FOR_EVENT} step uses. */
+    public static final String EVENT_DESCRIPTION =
+            "WAIT_FOR_EVENT: the event name to wait for (matching the run's correlation key when"
+                    + " the run has one). The wait continues with received on an event arriving"
+                    + " while it waits, or on the oldest matching event the run has not used yet"
+                    + " that was stored since the step before the wait began and before the"
+                    + " timeout: since the start of the previous step that is not a wait, since"
+                    + " the previous wait resolved, or, for a wait right after the trigger, since"
+                    + " the trigger event was stored (the run's start for manual and scheduled"
+                    + " runs). So a wait after a SEND_EMAIL step only sees events stored since"
+                    + " that step started; the trigger event and events used by earlier waits"
+                    + " never count again.";
 
     public StepDefinition {
         condition = copy(condition);

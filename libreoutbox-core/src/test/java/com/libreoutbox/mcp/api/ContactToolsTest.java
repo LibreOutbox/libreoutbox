@@ -20,6 +20,7 @@ import com.libreoutbox.contacts.api.dto.UpdateContactRequest;
 import com.libreoutbox.contacts.model.ContactReference;
 import com.libreoutbox.contacts.model.ContactSnapshot;
 import com.libreoutbox.contacts.model.ContactStatus;
+import com.libreoutbox.contacts.model.ContactUnsubscribedEvent;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.contacts.service.SuppressionService;
 import com.libreoutbox.messaging.service.ContactActivityService;
@@ -96,7 +97,8 @@ class ContactToolsTest {
                         WORKSPACE,
                         id,
                         new UpdateContactRequest(
-                                "ada@example.com", "u-1", false, Map.of("plan", "pro")));
+                                "ada@example.com", "u-1", false, Map.of("plan", "pro")),
+                        ContactUnsubscribedEvent.Source.MCP);
     }
 
     @Test

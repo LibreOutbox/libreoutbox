@@ -3,6 +3,7 @@
 
 package com.libreoutbox.messaging.model;
 
+import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -31,6 +32,7 @@ import lombok.Builder;
  * @param idempotencyKey makes repeated calls return the original message (unique per workspace), or
  *     {@code null}
  * @param providerId the provider, or {@code null} for the workspace default at send time
+ * @param expiresAt optional deadline for handing the message to a provider
  * @param tracking overrides the workspace's open and click tracking defaults (default: none)
  */
 @Builder
@@ -47,7 +49,8 @@ public record EnqueueCommand(
         DeliveryPriority priority,
         String idempotencyKey,
         UUID providerId,
-        TrackingOverride tracking) {
+        TrackingOverride tracking,
+        Instant expiresAt) {
     /** Top-level template variables LibreOutbox sets itself. */
     public static final Set<String> RESERVED_VARIABLES =
             Set.of("contact", "data", "workspace", "unsubscribeUrl");

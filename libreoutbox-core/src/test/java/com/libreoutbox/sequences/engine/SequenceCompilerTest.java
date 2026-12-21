@@ -4,6 +4,7 @@
 package com.libreoutbox.sequences.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.libreoutbox.common.json.Json;
 import com.libreoutbox.sequences.model.SequenceDefinition;
@@ -148,7 +149,7 @@ class SequenceCompilerTest {
         SubProcess journey = (SubProcess) model.getMainProcess().getFlowElement("journey");
         List<SequenceFlow> fromMark = outgoing(journey, "step_mark");
         List<SequenceFlow> fromWait = outgoing(journey, "step_upgrade.received");
-        List<SequenceFlow> fromTimeout = outgoing(journey, "step_upgrade.timedOut");
+        List<SequenceFlow> fromTimeout = outgoing(journey, "step_upgrade.lapsed");
         assertThat(fromMark).isEmpty();
         assertThat(fromWait)
                 .singleElement()
@@ -156,11 +157,61 @@ class SequenceCompilerTest {
                     assertThat(flow.getTargetRef()).isEqualTo("step_mark");
                     assertThat(flow.getConditionExpression()).isNull();
                 });
-        assertThat(fromTimeout).isEmpty();
+        assertThat(fromTimeout)
+                .singleElement()
+                .satisfies(flow -> {
+                    assertThat(flow.getTargetRef()).isEqualTo("step_mark");
+                    assertThat(flow.getConditionExpression()).isNull();
+                });
+        assertThat(journey.getFlowElement("step_upgrade.timedOut")).isNull();
         assertThat(outgoing(journey, "step_notify.route"))
                 .extracting(SequenceFlow::getTargetRef)
                 .containsExactlyInAnyOrder("step_paid", "step_paid", "step_notify.retry");
         assertThat(journey.getFlowElement("step_paid.route")).isNull();
+    }
+
+    @Test
+    void given_waitWithBothBranches_when_compile_then_timeoutRoutesByOutcome() {
+        // GIVEN
+        SequenceDefinition definition =
+                Json.read(
+                        Json.write(
+                                Map.of(
+                                        "trigger",
+                                        Map.of("type", "MANUAL"),
+                                        "start",
+                                        "wait",
+                                        "steps",
+                                        Map.of(
+                                                "wait",
+                                                Map.of(
+                                                        "type", "WAIT_FOR_EVENT",
+                                                        "event", "order.paid",
+                                                        "timeout", "P1D",
+                                                        "received", "paid",
+                                                        "timedOut", "late"),
+                                                "paid",
+                                                Map.of("type", "EXIT"),
+                                                "late",
+                                                Map.of("type", "EXIT")))),
+                        SequenceDefinition.class);
+
+        // WHEN
+        BpmnModel model = SequenceCompiler.compile(SEQUENCE, "orders", definition);
+
+        // THEN
+        SubProcess journey = (SubProcess) model.getMainProcess().getFlowElement("journey");
+        assertThat(outgoing(journey, "step_wait.timeout"))
+                .extracting(SequenceFlow::getTargetRef)
+                .containsExactly("step_wait.lapsed");
+        assertThat(outgoing(journey, "step_wait.lapsed"))
+                .extracting(SequenceFlow::getTargetRef)
+                .containsExactly("step_wait.route");
+        assertThat(outgoing(journey, "step_wait.route"))
+                .extracting(SequenceFlow::getTargetRef, SequenceFlow::getConditionExpression)
+                .containsExactlyInAnyOrder(
+                        tuple("step_paid", "${outcome == 'RECEIVED'}"),
+                        tuple("step_late", "${outcome == 'TIMED_OUT'}"));
     }
 
     /** The model as the engine parses it on deployment (links flows, external task types). */

@@ -14,6 +14,7 @@ import com.libreoutbox.contacts.api.dto.SuppressionResponse;
 import com.libreoutbox.contacts.api.dto.UpdateContactRequest;
 import com.libreoutbox.contacts.model.ContactReference;
 import com.libreoutbox.contacts.model.ContactSnapshot;
+import com.libreoutbox.contacts.model.ContactUnsubscribedEvent.Source;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.contacts.service.SuppressionService;
 import com.libreoutbox.contacts.validation.ContactEmail;
@@ -184,7 +185,8 @@ public class ContactTools implements McpToolSet {
                         contact.email(),
                         contact.externalId(),
                         contact.subscribed(),
-                        contact.attributes()));
+                        contact.attributes()),
+                Source.MCP);
     }
 
     @McpTool(
@@ -206,7 +208,7 @@ public class ContactTools implements McpToolSet {
             @McpToolParam(description = "Contact id") @NotNull UUID contactId,
             @McpToolParam(description = "Fields to change") @Valid @NotNull
                     UpdateContactRequest changes) {
-        return contacts.update(workspaceId, contactId, changes);
+        return contacts.update(workspaceId, contactId, changes, Source.MCP);
     }
 
     @McpTool(

@@ -1,0 +1,12 @@
+# Optional per-message deadline (expires_at) set by the sender: a message still queued at or after it is
+# cancelled with MESSAGE_EXPIRED right before provider handoff. Null means no deadline. The column is only
+# read for messages the delivery worker has already claimed, so it needs no index.
+databaseChangeLog:
+  - changeSet:
+      id: 0032-message-expiry
+      author: libreoutbox
+      changes:
+        - addColumn:
+            tableName: messages
+            columns:
+              - column: {name: expires_at, type: timestamp with time zone}

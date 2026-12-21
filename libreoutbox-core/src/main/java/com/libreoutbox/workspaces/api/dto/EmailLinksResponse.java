@@ -12,21 +12,29 @@ import org.jspecify.annotations.Nullable;
                 "URL templates of the links LibreOutbox generates for this workspace. Null (or"
                         + " missing) means the default link (linkDefaults). The real endpoints do"
                         + " not change: a template points at a host the workspace controls, which"
-                        + " forwards the request to the matching LibreOutbox endpoint. LibreOutbox"
-                        + " does not verify that the workspace owns the template's domain.")
+                        + " forwards the request to the matching LibreOutbox endpoint, or handles an"
+                        + " unsubscribe link with a contact attribute itself (forwarding {token} to"
+                        + " POST /api/u/{token} when the link also carries it)."
+                        + " Both unsubscribe links allow an optional {message.id} that identifies"
+                        + " the email."
+                        + " LibreOutbox does not verify that the workspace owns the template's"
+                        + " domain.")
 public record EmailLinksResponse(
         @Schema(
                         example = "https://links.example.com/one-click-unsubscribe?token={token}",
                         description =
                                 "List-Unsubscribe URL that mail clients POST to (RFC 8058);"
-                                        + " forward to POST /api/u/{token}; null for the default")
+                                        + " forward {token} to POST /api/u/{token}, or handle a"
+                                        + " {contact.attributes.<key>} link in your app. Null for"
+                                        + " the default")
                 @Nullable String oneClickUnsubscribeUrl,
         @Schema(
                         example = "https://links.example.com/unsubscribe?token={token}",
                         description =
                                 "Unsubscribe link of the email body ({{unsubscribeUrl}}); forward"
-                                        + " to GET and POST /api/u/{token}; null falls back to"
-                                        + " oneClickUnsubscribeUrl, then the default")
+                                        + " {token} to GET and POST /api/u/{token}, or handle a"
+                                        + " {contact.attributes.<key>} link in your app. Null falls"
+                                        + " back to oneClickUnsubscribeUrl, then the default")
                 @Nullable String unsubscribeUrl,
         @Schema(
                         example = "https://links.example.com/o/{token}",

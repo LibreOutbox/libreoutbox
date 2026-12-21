@@ -35,6 +35,8 @@ public class MessageRejectedException extends ApiException {
         CONTENT_TOO_LARGE(ErrorCode.VALIDATION_FAILED),
         /** The workspace's email allowance is exhausted. */
         USAGE_LIMIT_REACHED(ErrorCode.USAGE_LIMIT_REACHED),
+        /** The deadline ({@code expiresAt}) of a new message is not in the future. */
+        EXPIRED(ErrorCode.VALIDATION_FAILED),
         /** The idempotency key was used before with a different request. */
         IDEMPOTENCY_CONFLICT(ErrorCode.CONFLICT);
 

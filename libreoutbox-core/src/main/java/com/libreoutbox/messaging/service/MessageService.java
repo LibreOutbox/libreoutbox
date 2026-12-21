@@ -138,6 +138,7 @@ public class MessageService {
                         .idempotencyKey(request.idempotencyKey())
                         .providerId(request.providerId())
                         .tracking(tracking(request.tracking()))
+                        .expiresAt(request.expiresAt())
                         .build();
         EnqueueResult result;
 

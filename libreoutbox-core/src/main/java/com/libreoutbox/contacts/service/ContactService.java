@@ -18,6 +18,7 @@ import com.libreoutbox.contacts.model.ContactReference;
 import com.libreoutbox.contacts.model.ContactSnapshot;
 import com.libreoutbox.contacts.model.ContactStatus;
 import com.libreoutbox.contacts.model.ContactUnsubscribedEvent;
+import com.libreoutbox.contacts.model.ContactUnsubscribedEvent.Source;
 import com.libreoutbox.contacts.model.ContactUpdatedEvent;
 import com.libreoutbox.contacts.model.EmailSuppressedEvent;
 import com.libreoutbox.contacts.model.SuppressionReason;
@@ -124,13 +125,19 @@ public class ContactService {
         return ContactMapper.toResponse(require(workspaceId, contactId));
     }
 
-    /** Partial update; see {@link UpdateContactRequest} for the semantics of each field. */
+    /**
+     * Partial update; see {@link UpdateContactRequest} for the semantics of each field.
+     *
+     * @param source who makes the change (API key, MCP or dashboard), recorded when it withdraws
+     *     the contact's consent
+     */
     @Transactional
-    public ContactResponse update(UUID workspaceId, UUID contactId, UpdateContactRequest request) {
+    public ContactResponse update(
+            UUID workspaceId, UUID contactId, UpdateContactRequest request, Source source) {
         Contact contact = requireLocked(workspaceId, contactId);
         boolean changed = changeEmail(contact, request.email());
         changed |= changeExternalId(contact, request.externalId());
-        changed |= applyChanges(contact, request.attributes(), request.subscribed());
+        changed |= applyChanges(contact, request.attributes(), request.subscribed(), source);
         announceUpdate(contact, changed);
         contacts.flush();
 
@@ -236,16 +243,22 @@ public class ContactService {
             UUID workspaceId, UUID contactId, Map<String, Object> attributes, Boolean subscribed) {
         requireValidAttributes(attributes);
         Contact contact = requireLocked(workspaceId, contactId);
-        announceUpdate(contact, applyChanges(contact, attributes, subscribed));
+        announceUpdate(contact, applyChanges(contact, attributes, subscribed, Source.SEQUENCE));
 
         return ContactMapper.toSnapshot(contact);
     }
 
-    /** Withdraws marketing consent (one-click unsubscribe); repeated calls change nothing. */
+    /**
+     * Withdraws marketing consent (unsubscribe link, one-click request or provider feedback);
+     * repeated calls change nothing.
+     *
+     * @param source who withdrew the consent, so consumers can tell recipient actions from updates
+     *     through the API
+     */
     @Transactional
-    public void unsubscribe(UUID workspaceId, UUID contactId) {
+    public void unsubscribe(UUID workspaceId, UUID contactId, Source source) {
         Contact contact = requireLocked(workspaceId, contactId);
-        announceUpdate(contact, changeSubscription(contact, false));
+        announceUpdate(contact, changeSubscription(contact, false, source));
     }
 
     /** Suppresses the address after a hard bounce; a matching contact becomes {@code BOUNCED}. */
@@ -346,11 +359,11 @@ public class ContactService {
     }
 
     private boolean applyChanges(
-            Contact contact, Map<String, Object> attributes, Boolean subscribed) {
+            Contact contact, Map<String, Object> attributes, Boolean subscribed, Source source) {
         boolean changed = mergeAttributes(contact, attributes);
 
         if (subscribed != null) {
-            changed |= changeSubscription(contact, subscribed);
+            changed |= changeSubscription(contact, subscribed, source);
         }
 
         return changed;
@@ -407,7 +420,7 @@ public class ContactService {
         return true;
     }
 
-    private boolean changeSubscription(Contact contact, boolean subscribed) {
+    private boolean changeSubscription(Contact contact, boolean subscribed, Source source) {
         if (contact.isSubscribed() == subscribed) {
             return false;
         }
@@ -418,7 +431,8 @@ public class ContactService {
 
         if (!subscribed) {
             events.publishEvent(
-                    new ContactUnsubscribedEvent(contact.getWorkspaceId(), contact.getId()));
+                    new ContactUnsubscribedEvent(
+                            contact.getWorkspaceId(), contact.getId(), source));
         }
 
         return true;
@@ -441,7 +455,7 @@ public class ContactService {
         boolean changed = false;
 
         if (ContactStatusPolicy.withdrawsConsent(suppression)) {
-            changed = changeSubscription(contact, false);
+            changed = changeSubscription(contact, false, Source.COMPLAINT);
         }
 
         ContactStatus status = ContactStatusPolicy.statusFor(optedOut(contact), suppression);

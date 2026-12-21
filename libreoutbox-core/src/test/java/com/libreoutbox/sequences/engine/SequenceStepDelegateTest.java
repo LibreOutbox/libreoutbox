@@ -69,6 +69,21 @@ class SequenceStepDelegateTest {
     }
 
     @Test
+    void given_lapsedWait_when_execute_then_runnerTimesOutWithHistoryCheck() {
+        // GIVEN
+        DelegateExecution execution = execution(Part.LAPSED);
+        when(runner.timeOut(WORKSPACE, RUN, "pause"))
+                .thenReturn(StepDecision.proceed(Map.of(ProcessVariables.OUTCOME, "RECEIVED")));
+
+        // WHEN
+        delegate.execute(execution);
+
+        // THEN
+        verify(execution).setVariable(ProcessVariables.OUTCOME, "RECEIVED");
+        verify(runner, never()).resume(any(), any(), any(), any());
+    }
+
+    @Test
     void given_endedRun_when_execute_then_runEndedErrorWithoutVariables() {
         // GIVEN
         DelegateExecution execution = execution(Part.STEP);

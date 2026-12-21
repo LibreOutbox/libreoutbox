@@ -15,6 +15,7 @@ import com.libreoutbox.messaging.policy.RetryPolicy;
 import com.libreoutbox.messaging.service.DeliveryPreparation.Prepared;
 import com.libreoutbox.messaging.service.DeliveryPreparation.Ready;
 import com.libreoutbox.messaging.service.MessageContentBuilder.BuiltEmail;
+import com.libreoutbox.messaging.service.MessageContentBuilder.UnsubscribeLinks;
 import com.libreoutbox.provider.api.EmailConnection;
 import com.libreoutbox.provider.api.OutboundEmail;
 import com.libreoutbox.provider.api.SendFailure;
@@ -23,7 +24,9 @@ import com.libreoutbox.providers.provider.EmailProviders;
 import com.libreoutbox.templates.model.RenderRequest;
 import com.libreoutbox.templates.model.RenderResult;
 import com.libreoutbox.templates.service.TemplateRenderingService;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,6 +65,7 @@ public class DeliveryBatchProcessor {
     private final EmailProviders providerTypes;
     private final DeliveryOutcomes outcomes;
     private final RetryPolicy retryPolicy;
+    private final Clock clock;
 
     /** A rendered message waiting for its send result. */
     private record Pending(Ready ready, BuiltEmail built, OutboundEmail email) {}
@@ -87,7 +91,9 @@ public class DeliveryBatchProcessor {
 
     private List<Pending> render(Prepared prepared, List<DeliveryOutcome> results) {
         Map<UUID, List<Ready>> byRevision = new LinkedHashMap<>();
-        prepared.ready()
+        Instant now = clock.instant();
+        prepared.ready().stream()
+                .filter(ready -> !expired(ready, now, results))
                 .forEach(ready ->
                         byRevision
                                 .computeIfAbsent(
@@ -101,13 +107,15 @@ public class DeliveryBatchProcessor {
         return pending;
     }
 
+    private record RenderInput(Ready ready, MessageTokens tokens, UnsubscribeLinks unsubscribe) {}
+
     private void renderGroup(
             EmailConnection provider,
             UUID revisionId,
             List<Ready> group,
             List<Pending> pending,
             List<DeliveryOutcome> results) {
-        Map<UUID, MessageTokens> tokens = new LinkedHashMap<>();
+        List<RenderInput> inputs = new ArrayList<>();
         List<RenderRequest> requests = new ArrayList<>();
         UUID workspaceId = group.get(0).message().getWorkspaceId();
         // Resolved once per group (cached per workspace), never per message.
@@ -115,43 +123,55 @@ public class DeliveryBatchProcessor {
 
         for (Ready ready : group) {
             MessageTokens generated = MessageTokens.generate();
-            tokens.put(ready.message().getId(), generated);
+            Optional<UnsubscribeLinks> resolved =
+                    contentBuilder.unsubscribeLinks(
+                            ready.message(), generated, urls, ready.contact().attributes());
+
+            // Only marketing messages fail; transactional ones go out without the opt-out links.
+            if (resolved.isEmpty()) {
+                results.add(
+                        new DeliveryOutcome.Stopped(
+                                ready.message().getId(),
+                                MessageStatus.FAILED,
+                                "UNSUBSCRIBE_ATTRIBUTE_INVALID",
+                                null));
+                continue;
+            }
+
+            inputs.add(new RenderInput(ready, generated, resolved.get()));
             requests.add(
                     new RenderRequest(
                             ready.message().getId(),
                             contentBuilder.variables(
-                                    ready.message(),
-                                    ready.contact(),
-                                    contentBuilder.unsubscribeUrl(
-                                            ready.message().getOrigin(), generated, urls))));
+                                    ready.message(), ready.contact(), resolved.get().body())));
+        }
+
+        if (requests.isEmpty()) {
+            return;
         }
 
         List<RenderResult> rendered = templates.renderBatch(workspaceId, revisionId, requests);
 
-        for (int index = 0; index < group.size(); index++) {
-            Ready ready = group.get(index);
-            toPending(
-                            provider,
-                            ready,
-                            rendered.get(index),
-                            tokens.get(ready.message().getId()),
-                            urls)
-                    .ifPresentOrElse(pending::add, () -> results.add(failure(ready, rendered)));
+        for (int index = 0; index < inputs.size(); index++) {
+            RenderInput input = inputs.get(index);
+            toPending(provider, input, rendered.get(index), urls)
+                    .ifPresentOrElse(
+                            pending::add, () -> results.add(failure(input.ready(), rendered)));
         }
     }
 
     private Optional<Pending> toPending(
             EmailConnection provider,
-            Ready ready,
+            RenderInput input,
             RenderResult result,
-            MessageTokens tokens,
             WorkspaceEmailLinks urls) {
+        Ready ready = input.ready();
         if (!result.succeeded()) {
             return Optional.empty();
         }
 
         return contentBuilder
-                .build(result.email(), ready.message(), tokens, urls)
+                .build(result.email(), ready.message(), input.tokens(), urls, input.unsubscribe())
                 .flatMap(built ->
                         outbound(provider, ready.message(), built, urls)
                                 .map(email -> new Pending(ready, built, email)));
@@ -223,8 +243,27 @@ public class DeliveryBatchProcessor {
         return headers;
     }
 
+    private static boolean expired(Ready ready, Instant now, List<DeliveryOutcome> results) {
+        Instant deadline = ready.message().getExpiresAt();
+        if (deadline == null || deadline.isAfter(now)) {
+            return false;
+        }
+
+        results.add(
+                new DeliveryOutcome.Stopped(
+                        ready.message().getId(), MessageStatus.CANCELLED, "MESSAGE_EXPIRED", null));
+        return true;
+    }
+
     private void send(
             EmailConnection provider, List<Pending> pending, List<DeliveryOutcome> results) {
+        // Rendering can span the deadline. Check again immediately before submission.
+        Instant now = clock.instant();
+        pending.removeIf(item -> expired(item.ready(), now, results));
+        if (pending.isEmpty()) {
+            return;
+        }
+
         List<SendResult> sent =
                 providerTypes.send(provider, pending.stream().map(Pending::email).toList());
 

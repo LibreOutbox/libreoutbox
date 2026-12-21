@@ -5,6 +5,7 @@ package com.libreoutbox.sequences.service;
 
 import com.libreoutbox.common.validation.IsoDurationValidator.Durations;
 import com.libreoutbox.contacts.service.ContactService;
+import com.libreoutbox.events.model.EventRecorded;
 import com.libreoutbox.sequences.engine.SequenceEngine;
 import com.libreoutbox.sequences.entity.Sequence;
 import com.libreoutbox.sequences.entity.SequenceRun;
@@ -59,8 +60,7 @@ public class SequenceEnrolment {
             UUID workspaceId,
             UUID sequenceId,
             UUID contactId,
-            Map<String, Object> event,
-            String correlationKey,
+            EventRecorded trigger,
             Map<String, Object> runData) {
         Optional<Sequence> sequence =
                 sequences
@@ -73,7 +73,7 @@ public class SequenceEnrolment {
 
         SequenceVersion version = publishedVersion(sequence.get());
 
-        return enrolLocked(version, contactId, event, correlationKey, runData);
+        return enrolLocked(version, contactId, trigger, runData);
     }
 
     /**
@@ -83,8 +83,7 @@ public class SequenceEnrolment {
     public Optional<SequenceRun> enrolLocked(
             SequenceVersion version,
             UUID contactId,
-            Map<String, Object> event,
-            String correlationKey,
+            EventRecorded trigger,
             Map<String, Object> runData) {
         SequenceDefinition definition = version.getDefinition();
         UUID workspaceId = version.getWorkspaceId();
@@ -114,11 +113,15 @@ public class SequenceEnrolment {
                         version,
                         contactId,
                         definition.start(),
-                        event,
-                        correlationKey,
+                        trigger == null ? Map.of() : SequenceTriggers.snapshot(trigger),
+                        trigger == null ? null : trigger.correlationKey(),
                         runData,
                         now,
                         expiry(definition, now));
+
+        if (trigger != null) {
+            run.triggeredBy(trigger.eventUuid(), trigger.storedAt());
+        }
 
         SequenceRun saved = runs.save(run);
         engine.start(saved.getId(), version.getProcessDefinitionId(), saved.getExpiresAt());

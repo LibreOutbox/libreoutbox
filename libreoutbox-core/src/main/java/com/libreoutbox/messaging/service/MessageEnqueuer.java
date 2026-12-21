@@ -3,9 +3,11 @@
 
 package com.libreoutbox.messaging.service;
 
+import com.libreoutbox.common.api.dto.FieldErrorResponse;
 import com.libreoutbox.common.directory.WorkspaceDirectory;
 import com.libreoutbox.common.directory.WorkspaceDirectory.WorkspaceInfo;
 import com.libreoutbox.common.directory.WorkspaceTracking;
+import com.libreoutbox.common.error.ErrorCode;
 import com.libreoutbox.contacts.model.ContactSnapshot;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.contacts.service.SuppressionService;
@@ -270,6 +272,7 @@ public class MessageEnqueuer {
     }
 
     private Candidate candidate(EnqueueCommand command, Lookups lookups) {
+        requireFutureDeadline(command);
         TemplateSummary template = requireTemplate(command, lookups);
         UUID revisionId =
                 command.templateRevisionId() != null
@@ -308,6 +311,7 @@ public class MessageEnqueuer {
                         route.trackingSource(),
                         trackingSwitches);
         message.useTracking(tracking.opens(), tracking.clicks());
+        message.expireAt(command.expiresAt());
         message.queue(renderData, clock.instant());
         String blocked =
                 SendConsentPolicy.blockingReason(
@@ -315,6 +319,21 @@ public class MessageEnqueuer {
                         .orElse(null);
 
         return new Candidate(message, route, blocked);
+    }
+
+    /**
+     * Only new messages need a deadline in the future: a replay with the idempotency key of an
+     * accepted message returns that message before this check, even after its deadline passed.
+     */
+    private void requireFutureDeadline(EnqueueCommand command) {
+        if (command.expiresAt() != null && !command.expiresAt().isAfter(clock.instant())) {
+            throw new MessageRejectedException(
+                    Reason.EXPIRED,
+                    ErrorCode.VALIDATION_FAILED.defaultMessage(),
+                    List.of(
+                            new FieldErrorResponse(
+                                    "expiresAt", "INVALID", "must be in the future")));
+        }
     }
 
     private static TemplateSummary requireTemplate(EnqueueCommand command, Lookups lookups) {

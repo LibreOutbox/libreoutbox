@@ -22,7 +22,11 @@ public final class DispatchRejectionPolicy {
             case TEMPLATE_UNAVAILABLE -> Optional.of(CampaignPauseReason.TEMPLATE_UNAVAILABLE);
             case PROVIDER_UNAVAILABLE -> Optional.of(CampaignPauseReason.PROVIDER_UNAVAILABLE);
             case USAGE_LIMIT_REACHED -> Optional.of(CampaignPauseReason.USAGE_LIMIT_REACHED);
-            case CONTACT_NOT_FOUND, RENDER_FAILED, CONTENT_TOO_LARGE, IDEMPOTENCY_CONFLICT ->
+            case CONTACT_NOT_FOUND,
+                    RENDER_FAILED,
+                    CONTENT_TOO_LARGE,
+                    EXPIRED,
+                    IDEMPOTENCY_CONFLICT ->
                     Optional.empty();
         };
     }
@@ -33,7 +37,12 @@ public final class DispatchRejectionPolicy {
             case CONTACT_NOT_FOUND -> RecipientSkipReason.CONTACT_NOT_FOUND;
             case CONTENT_TOO_LARGE -> RecipientSkipReason.CONTENT_TOO_LARGE;
             case IDEMPOTENCY_CONFLICT -> RecipientSkipReason.IDEMPOTENCY_CONFLICT;
-            case RENDER_FAILED, TEMPLATE_UNAVAILABLE, PROVIDER_UNAVAILABLE, USAGE_LIMIT_REACHED ->
+            // Campaign messages have no deadline, so EXPIRED does not happen here.
+            case RENDER_FAILED,
+                    TEMPLATE_UNAVAILABLE,
+                    PROVIDER_UNAVAILABLE,
+                    USAGE_LIMIT_REACHED,
+                    EXPIRED ->
                     RecipientSkipReason.RENDER_FAILED;
         };
     }

@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -17,6 +18,8 @@ import java.util.UUID;
  * @param eventId the client's idempotency key (or a generated one)
  * @param eventUuid the id of the stored event
  * @param contactId the contact, or {@code null} for workspace-level system events
+ * @param storedAt when the event was stored (its {@code created_at}), or a time no later than that
+ *     while its insert is still pending; never {@code null}
  */
 public record EventRecorded(
         UUID workspaceId,
@@ -26,9 +29,11 @@ public record EventRecorded(
         UUID contactId,
         String correlationKey,
         Map<String, Object> data,
-        Instant occurredAt) {
+        Instant occurredAt,
+        Instant storedAt) {
 
     public EventRecorded {
+        Objects.requireNonNull(storedAt, "storedAt");
         data = Collections.unmodifiableMap(new LinkedHashMap<>(data));
     }
 

@@ -20,6 +20,7 @@ import com.libreoutbox.events.api.dto.EventResponse;
 import com.libreoutbox.events.api.dto.TrackEventRequest;
 import com.libreoutbox.events.entity.IncomingEvent;
 import com.libreoutbox.events.mapper.EventMapper;
+import com.libreoutbox.events.model.EventRecorded;
 import com.libreoutbox.events.repository.EventSpecifications;
 import com.libreoutbox.events.repository.IncomingEventRepository;
 import com.libreoutbox.events.validation.EventNames;
@@ -125,19 +126,16 @@ public class EventService {
             throw new IllegalArgumentException("Event data " + violation);
         }
 
+        Instant now = clock.instant();
         IncomingEvent event =
                 new IncomingEvent(
-                        workspaceId,
-                        generateEventId(),
-                        name,
-                        contactId,
-                        null,
-                        payload,
-                        clock.instant());
+                        workspaceId, generateEventId(), name, contactId, null, payload, now);
         // Generated event ids never collide, so no flush is needed to detect a duplicate: the
-        // insert joins the caller's JDBC batch (a delivery batch records hundreds of these).
+        // insert joins the caller's JDBC batch (a delivery batch records hundreds of these). The
+        // creation timestamp is only generated at the flush, so the time before saving stands in
+        // for the storage time (never later than it).
         IncomingEvent saved = events.save(event);
-        publisher.publishEvent(EventMapper.toRecorded(saved));
+        publisher.publishEvent(EventMapper.toRecorded(saved, now));
 
         return saved.getId();
     }
@@ -198,6 +196,20 @@ public class EventService {
         return rows.stream().map(withContactEmails(workspaceId, rows)).toList();
     }
 
+    /** Match by storage time, independent of the client-supplied occurrence time. */
+    @Transactional(readOnly = true)
+    public Optional<EventRecorded> firstForWait(
+            UUID workspaceId,
+            UUID contactId,
+            String name,
+            String key,
+            Instant since,
+            Instant deadline,
+            Collection<UUID> consumed) {
+        return events.firstForWait(workspaceId, contactId, name, key, since, deadline, consumed)
+                .map(EventMapper::toRecorded);
+    }
+
     /** Maps events with their contacts' current addresses, looked up in one query. */
     private Function<IncomingEvent, EventResponse> withContactEmails(
             UUID workspaceId, Collection<IncomingEvent> rows) {
@@ -253,8 +265,9 @@ public class EventService {
     }
 
     private IncomingEvent save(IncomingEvent event) {
+        Instant beforeSave = clock.instant();
         IncomingEvent saved = events.saveAndFlush(event);
-        publisher.publishEvent(EventMapper.toRecorded(saved));
+        publisher.publishEvent(EventMapper.toRecorded(saved, beforeSave));
 
         return saved;
     }

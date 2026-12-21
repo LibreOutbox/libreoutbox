@@ -6,6 +6,8 @@ package com.libreoutbox.sequences;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.libreoutbox.events.entity.IncomingEvent;
+import com.libreoutbox.events.repository.IncomingEventRepository;
 import com.libreoutbox.sequences.engine.SequenceEngine;
 import com.libreoutbox.support.Api;
 import com.libreoutbox.support.Bodies;
@@ -18,12 +20,15 @@ import org.flowable.engine.RuntimeService;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The engine side of sequences: tenants, version pinning and removal of engine state. */
 class SequenceEngineIntegrationTest extends SequenceTestBase {
     @Autowired private RuntimeService runtime;
     @Autowired private RepositoryService repository;
     @Autowired private SequenceEngine engine;
+    @Autowired private IncomingEventRepository storedEvents;
+    @Autowired private TransactionTemplate transactions;
 
     @Test
     void given_twoWorkspaces_when_runsStart_then_engineStateIsScopedToEachTenant()
@@ -189,6 +194,199 @@ class SequenceEngineIntegrationTest extends SequenceTestBase {
         runDue();
         assertThat(onlyRun(owner, sequenceId).get("exitReason")).isEqualTo("paid");
         assertThat(instanceIds(owner.workspaceId())).isEmpty();
+    }
+
+    @Test
+    void given_paymentBeforeWait_when_twoWaitsRun_then_onlyMatchingUnconsumedPaymentsResume()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        UUID sequenceId =
+                activeSequence(
+                        owner,
+                        "orders",
+                        definition(
+                                eventTrigger("order.placed"),
+                                "ONCE",
+                                steps(
+                                        "first",
+                                                Map.of(
+                                                        "type",
+                                                        "WAIT_FOR_EVENT",
+                                                        "event",
+                                                        "order.paid",
+                                                        "timeout",
+                                                        "P1D",
+                                                        "received",
+                                                        "second"),
+                                        "second",
+                                                Map.of(
+                                                        "type",
+                                                        "WAIT_FOR_EVENT",
+                                                        "event",
+                                                        "order.paid",
+                                                        "timeout",
+                                                        "P1D",
+                                                        "received",
+                                                        "paid"),
+                                        "paid", Map.of("type", "EXIT", "reason", "paid"))));
+        UUID ada = contact(owner, "ada@example.com", Map.of());
+        track(owner, "order.paid", ada, "one");
+        track(owner, "order.placed", ada, "one");
+        track(owner, "order.paid", ada, "two");
+        track(owner, "order.paid", ada, "one");
+
+        // WHEN
+        runDue();
+
+        // THEN
+        assertThat(onlyRun(owner, sequenceId).get("currentStep")).isEqualTo("second");
+        track(owner, "order.paid", ada, "one");
+        runDue();
+        assertThat(onlyRun(owner, sequenceId).get("exitReason")).isEqualTo("paid");
+    }
+
+    @Test
+    void given_contactCreatedTrigger_when_awaitedEventStoredBeforeWaitRegisters_then_runResumes()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        UUID sequenceId =
+                activeSequence(
+                        owner,
+                        "welcome",
+                        definition(
+                                eventTrigger("contact.created"),
+                                "ONCE",
+                                steps(
+                                        "verify",
+                                                Map.of(
+                                                        "type",
+                                                        "WAIT_FOR_EVENT",
+                                                        "event",
+                                                        "user.verified",
+                                                        "timeout",
+                                                        "P1D",
+                                                        "received",
+                                                        "done"),
+                                        "done", Map.of("type", "EXIT", "reason", "verified"))));
+        UUID ada = contact(owner, "ada@example.com", Map.of());
+        track(owner, "user.verified", ada, null);
+
+        // WHEN
+        runDue();
+
+        // THEN
+        assertThat(onlyRun(owner, sequenceId).get("exitReason")).isEqualTo("verified");
+    }
+
+    @Test
+    void given_eventsBeforeEarlierStep_when_laterWaitRegisters_then_onlyNewEventsResumeIt()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        UUID sequenceId =
+                activeSequence(
+                        owner,
+                        "orders",
+                        definition(
+                                eventTrigger("order.placed"),
+                                "ONCE",
+                                steps(
+                                        "first",
+                                                Map.of(
+                                                        "type",
+                                                        "WAIT_FOR_EVENT",
+                                                        "event",
+                                                        "order.paid",
+                                                        "timeout",
+                                                        "P1D",
+                                                        "received",
+                                                        "mark"),
+                                        "mark",
+                                                Map.of(
+                                                        "type",
+                                                        "UPDATE_CONTACT",
+                                                        "attributes",
+                                                        Map.of("paid", true),
+                                                        "next",
+                                                        "second"),
+                                        "second",
+                                                Map.of(
+                                                        "type",
+                                                        "WAIT_FOR_EVENT",
+                                                        "event",
+                                                        "order.paid",
+                                                        "timeout",
+                                                        "P1D",
+                                                        "received",
+                                                        "paid"),
+                                        "paid", Map.of("type", "EXIT", "reason", "paid"))));
+        UUID ada = contact(owner, "ada@example.com", Map.of());
+        track(owner, "order.placed", ada, null);
+        track(owner, "order.paid", ada, null);
+        track(owner, "order.paid", ada, null);
+
+        // WHEN
+        runDue();
+
+        // THEN
+        assertThat(onlyRun(owner, sequenceId).get("currentStep")).isEqualTo("second");
+        assertThat(onlyRun(owner, sequenceId).get("status")).isEqualTo("WAITING");
+        track(owner, "order.paid", ada, null);
+        runDue();
+        assertThat(onlyRun(owner, sequenceId).get("exitReason")).isEqualTo("paid");
+    }
+
+    @Test
+    void given_storedEventWithoutLiveMatch_when_waitTimesOut_then_receivedBranchIsTaken()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        UUID sequenceId =
+                activeSequence(
+                        owner,
+                        "orders",
+                        definition(
+                                eventTrigger("order.placed"),
+                                "ONCE",
+                                steps(
+                                        "wait",
+                                                Map.of(
+                                                        "type",
+                                                        "WAIT_FOR_EVENT",
+                                                        "event",
+                                                        "order.paid",
+                                                        "timeout",
+                                                        "P1D",
+                                                        "received",
+                                                        "paid",
+                                                        "timedOut",
+                                                        "late"),
+                                        "paid", Map.of("type", "EXIT", "reason", "paid"),
+                                        "late", Map.of("type", "EXIT", "reason", "late"))));
+        UUID ada = contact(owner, "ada@example.com", Map.of());
+        track(owner, "order.placed", ada, null);
+        runDue();
+        // Stored without notifying the sequence engine, as if the live match had been missed.
+        transactions.executeWithoutResult(status ->
+                storedEvents.save(
+                        new IncomingEvent(
+                                owner.workspaceId(),
+                                "missed-payment",
+                                "order.paid",
+                                ada,
+                                null,
+                                Map.of(),
+                                clock.instant())));
+
+        // WHEN
+        advance(Duration.ofDays(1).plusMinutes(1));
+
+        // THEN
+        Map<String, Object> run = onlyRun(owner, sequenceId);
+        assertThat(run.get("exitReason")).isEqualTo("paid");
+        assertThat(outcomes(run)).contains("wait:RECEIVED");
     }
 
     private List<String> instanceIds(UUID workspaceId) {

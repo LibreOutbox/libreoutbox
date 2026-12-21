@@ -195,6 +195,7 @@ class TrackingIntegrationTest extends MessagingTestBase {
         mvc.perform(owner.get("/api/v1/events?name=email.unsubscribed"))
                 .andExpect(jsonPath("$.items.length()").value(1));
         mvc.perform(owner.get("/api/v1/events?name=contact.unsubscribed"))
+                .andExpect(jsonPath("$.items[0].data.source").value("UNSUBSCRIBE"))
                 .andExpect(jsonPath("$.items.length()").value(1));
     }
 

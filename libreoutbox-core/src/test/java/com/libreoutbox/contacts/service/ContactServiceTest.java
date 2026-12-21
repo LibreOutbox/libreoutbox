@@ -38,6 +38,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -144,14 +146,64 @@ class ContactServiceTest {
         when(suppressions.activeReason(WORKSPACE, "ada@example.com")).thenReturn(Optional.empty());
 
         // WHEN
-        service.unsubscribe(WORKSPACE, contact.getId());
-        service.unsubscribe(WORKSPACE, contact.getId());
+        service.unsubscribe(
+                WORKSPACE, contact.getId(), ContactUnsubscribedEvent.Source.UNSUBSCRIBE);
+        service.unsubscribe(
+                WORKSPACE, contact.getId(), ContactUnsubscribedEvent.Source.UNSUBSCRIBE);
 
         // THEN
         assertThat(contact.isSubscribed()).isFalse();
         assertThat(contact.getStatus()).isEqualTo(ContactStatus.UNSUBSCRIBED);
         assertThat(contact.getUnsubscribedAt()).isEqualTo(NOW);
-        verify(events).publishEvent(new ContactUnsubscribedEvent(WORKSPACE, contact.getId()));
+        verify(events)
+                .publishEvent(
+                        new ContactUnsubscribedEvent(
+                                WORKSPACE,
+                                contact.getId(),
+                                ContactUnsubscribedEvent.Source.UNSUBSCRIBE));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = ContactUnsubscribedEvent.Source.class,
+            names = {"API", "MCP", "DASHBOARD"})
+    void given_subscribedContact_when_updateWithdrawsConsent_then_callerIsTheSource(
+            ContactUnsubscribedEvent.Source source) {
+        // GIVEN
+        Contact contact = contact("ada@example.com", true, Map.of());
+        lock(contact);
+        when(suppressions.activeReason(WORKSPACE, "ada@example.com")).thenReturn(Optional.empty());
+
+        // WHEN
+        service.update(
+                WORKSPACE,
+                contact.getId(),
+                new UpdateContactRequest(null, null, false, null),
+                source);
+
+        // THEN
+        assertThat(contact.isSubscribed()).isFalse();
+        verify(events)
+                .publishEvent(new ContactUnsubscribedEvent(WORKSPACE, contact.getId(), source));
+    }
+
+    @Test
+    void given_unsubscribedContact_when_updateSubscribes_then_noUnsubscribeEvent() {
+        // GIVEN
+        Contact contact = contact("ada@example.com", false, Map.of());
+        lock(contact);
+        when(suppressions.activeReason(WORKSPACE, "ada@example.com")).thenReturn(Optional.empty());
+
+        // WHEN
+        service.update(
+                WORKSPACE,
+                contact.getId(),
+                new UpdateContactRequest(null, null, true, null),
+                ContactUnsubscribedEvent.Source.API);
+
+        // THEN
+        assertThat(contact.isSubscribed()).isTrue();
+        verify(events, never()).publishEvent(any(ContactUnsubscribedEvent.class));
     }
 
     @Test
@@ -161,7 +213,9 @@ class ContactServiceTest {
         when(contacts.findLockedByIdAndWorkspaceId(id, WORKSPACE)).thenReturn(Optional.empty());
 
         // WHEN
-        Throwable thrown = catchThrowable(() -> service.unsubscribe(WORKSPACE, id));
+        Throwable thrown =
+                catchThrowable(() ->
+                        service.unsubscribe(WORKSPACE, id, ContactUnsubscribedEvent.Source.API));
 
         // THEN
         assertThat(thrown)
@@ -185,7 +239,12 @@ class ContactServiceTest {
         // THEN
         assertThat(contact.getStatus()).isEqualTo(ContactStatus.COMPLAINED);
         assertThat(contact.isSubscribed()).isFalse();
-        verify(events).publishEvent(new ContactUnsubscribedEvent(WORKSPACE, contact.getId()));
+        verify(events)
+                .publishEvent(
+                        new ContactUnsubscribedEvent(
+                                WORKSPACE,
+                                contact.getId(),
+                                ContactUnsubscribedEvent.Source.COMPLAINT));
         verify(events).publishEvent(new ContactUpdatedEvent(WORKSPACE, contact.getId()));
     }
 
@@ -376,7 +435,8 @@ class ContactServiceTest {
         service.update(
                 WORKSPACE,
                 contact.getId(),
-                new UpdateContactRequest("New@Example.com", null, null, null));
+                new UpdateContactRequest("New@Example.com", null, null, null),
+                ContactUnsubscribedEvent.Source.API);
 
         // THEN
         assertThat(contact.getEmail()).isEqualTo("new@example.com");
@@ -397,7 +457,8 @@ class ContactServiceTest {
                         service.update(
                                 WORKSPACE,
                                 contact.getId(),
-                                new UpdateContactRequest(null, "u1", null, null)));
+                                new UpdateContactRequest(null, "u1", null, null),
+                                ContactUnsubscribedEvent.Source.API));
 
         // THEN
         assertThat(thrown).isInstanceOf(ApiException.class).hasMessageContaining("externalId");
