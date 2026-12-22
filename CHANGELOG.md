@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.3.0...v2.4.0) (2026-12-22)
+
+
+### Features
+
+* **mcp:** choose a provider and manage template preview data ([#35](https://github.com/LibreOutbox/libreoutbox/issues/35)) ([f9c8a32](https://github.com/LibreOutbox/libreoutbox/commit/f9c8a32e06fc46d202c07dd628c996af042dded3))
+
 ## [2.3.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.2.0...v2.3.0) (2026-12-22)
 
 
