@@ -24,6 +24,7 @@ import com.libreoutbox.contacts.model.ContactUnsubscribedEvent;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.contacts.service.SuppressionService;
 import com.libreoutbox.messaging.service.ContactActivityService;
+import com.libreoutbox.messaging.service.UnsubscribeService;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
@@ -43,12 +44,13 @@ class ContactToolsTest {
     @Mock private ContactService contacts;
     @Mock private SuppressionService suppressions;
     @Mock private ContactActivityService activity;
+    @Mock private UnsubscribeService unsubscribes;
 
     private ContactTools tools;
 
     @BeforeEach
     void setUp() {
-        tools = new ContactTools(contacts, suppressions, activity);
+        tools = new ContactTools(contacts, suppressions, activity, unsubscribes);
         var principal =
                 LibreOutboxPrincipal.oauthClient(
                         UUID.randomUUID(),
@@ -110,6 +112,21 @@ class ContactToolsTest {
                 .isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> tools.findContact(WORKSPACE, "a@example.com", "u-1"))
                 .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void given_message_when_contactUnsubscribed_then_messageAndMcpSourceArePassedOn() {
+        // GIVEN
+        UUID id = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+
+        // WHEN
+        tools.unsubscribeContact(WORKSPACE, id, messageId);
+
+        // THEN
+        verify(unsubscribes)
+                .unsubscribe(WORKSPACE, id, messageId, ContactUnsubscribedEvent.Source.MCP);
+        verify(contacts).get(WORKSPACE, id);
     }
 
     @Test

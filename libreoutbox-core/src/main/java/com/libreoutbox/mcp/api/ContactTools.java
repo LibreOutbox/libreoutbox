@@ -24,6 +24,7 @@ import com.libreoutbox.mcp.engine.McpToolParams;
 import com.libreoutbox.mcp.engine.McpToolSet;
 import com.libreoutbox.messaging.api.dto.ActivityItemResponse;
 import com.libreoutbox.messaging.service.ContactActivityService;
+import com.libreoutbox.messaging.service.UnsubscribeService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -47,6 +48,7 @@ public class ContactTools implements McpToolSet {
     private final ContactService contacts;
     private final SuppressionService suppressions;
     private final ContactActivityService activity;
+    private final UnsubscribeService unsubscribes;
 
     @McpTool(
             name = "list_contacts",
@@ -195,7 +197,8 @@ public class ContactTools implements McpToolSet {
             description =
                     "Change a contact: email, externalId (empty string removes it), subscribed"
                             + " (marketing consent; transactional email is unaffected) and attributes"
-                            + " merged per key (null removes a key).",
+                            + " merged per key (null removes a key). To unsubscribe a contact because"
+                            + " of an email they received, use unsubscribe_contact.",
             annotations =
                     @McpTool.McpAnnotations(
                             readOnlyHint = false,
@@ -209,6 +212,33 @@ public class ContactTools implements McpToolSet {
             @McpToolParam(description = "Fields to change") @Valid @NotNull
                     UpdateContactRequest changes) {
         return contacts.update(workspaceId, contactId, changes, Source.MCP);
+    }
+
+    @McpTool(
+            name = "unsubscribe_contact",
+            title = "Unsubscribe contact",
+            description =
+                    "Withdraw a contact's marketing consent because the person asked for it;"
+                            + " transactional email is unaffected. Give the messageId of the email"
+                            + " that prompted it when known (list_emails finds it): that email then"
+                            + " shows the unsubscribe and its campaign counts it, once. A messageId"
+                            + " that is unknown or was sent to another contact is ignored; the"
+                            + " contact is unsubscribed all the same.",
+            annotations =
+                    @McpTool.McpAnnotations(
+                            readOnlyHint = false,
+                            destructiveHint = true,
+                            idempotentHint = true,
+                            openWorldHint = true))
+    @PreAuthorize("@authz.can('contacts:write')")
+    public ContactResponse unsubscribeContact(
+            @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
+            @McpToolParam(description = "Contact id") @NotNull UUID contactId,
+            @McpToolParam(description = "The email that prompted it", required = false)
+                    UUID messageId) {
+        unsubscribes.unsubscribe(workspaceId, contactId, messageId, Source.MCP);
+
+        return contacts.get(workspaceId, contactId);
     }
 
     @McpTool(
