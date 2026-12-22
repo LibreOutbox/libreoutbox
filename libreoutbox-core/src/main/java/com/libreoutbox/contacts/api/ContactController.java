@@ -131,7 +131,8 @@ public class ContactController {
                             + " null removes it; an empty externalId removes the external id."
                             + " Withdrawing consent (subscribed: false) records a"
                             + " contact.unsubscribed event with source API for API keys and"
-                            + " DASHBOARD for signed-in users.")
+                            + " DASHBOARD for signed-in users. To record which message prompted"
+                            + " it, use POST /api/v1/contacts/{id}/unsubscribe.")
     @ApiResponse(responseCode = "200", description = "The updated contact")
     @ApiResponse(
             responseCode = "400",

@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.domain.Limit;
@@ -254,11 +255,13 @@ public class ContactService {
      *
      * @param source who withdrew the consent, so consumers can tell recipient actions from updates
      *     through the API
+     * @param messageId the email that prompted it, or {@code null} when unknown
      */
     @Transactional
-    public void unsubscribe(UUID workspaceId, UUID contactId, Source source) {
+    public void unsubscribe(
+            UUID workspaceId, UUID contactId, Source source, @Nullable UUID messageId) {
         Contact contact = requireLocked(workspaceId, contactId);
-        announceUpdate(contact, changeSubscription(contact, false, source));
+        announceUpdate(contact, changeSubscription(contact, false, source, messageId));
     }
 
     /** Suppresses the address after a hard bounce; a matching contact becomes {@code BOUNCED}. */
@@ -421,6 +424,11 @@ public class ContactService {
     }
 
     private boolean changeSubscription(Contact contact, boolean subscribed, Source source) {
+        return changeSubscription(contact, subscribed, source, null);
+    }
+
+    private boolean changeSubscription(
+            Contact contact, boolean subscribed, Source source, @Nullable UUID messageId) {
         if (contact.isSubscribed() == subscribed) {
             return false;
         }
@@ -432,7 +440,7 @@ public class ContactService {
         if (!subscribed) {
             events.publishEvent(
                     new ContactUnsubscribedEvent(
-                            contact.getWorkspaceId(), contact.getId(), source));
+                            contact.getWorkspaceId(), contact.getId(), source, messageId));
         }
 
         return true;
