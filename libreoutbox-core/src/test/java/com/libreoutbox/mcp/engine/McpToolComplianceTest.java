@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
@@ -107,6 +108,30 @@ class McpToolComplianceTest {
                                 .isTrue();
                     }
                 });
+    }
+
+    @Test
+    void given_toolsThatCanTriggerSequences_when_listed_then_openWorldHintIsSet() {
+        // GIVEN
+        Set<String> triggering =
+                Set.of(
+                        "create_contact",
+                        "upsert_contact",
+                        "update_contact",
+                        "unsubscribe_contact",
+                        "suppress_address",
+                        "track_event",
+                        "start_sequence");
+
+        // WHEN
+        List<McpSchema.Tool> listed =
+                tools.stream().filter(tool -> triggering.contains(tool.name())).toList();
+
+        // THEN
+        assertThat(listed)
+                .hasSameSizeAs(triggering)
+                .allSatisfy(tool ->
+                        assertThat(tool.annotations().openWorldHint()).as(tool.name()).isTrue());
     }
 
     @Test

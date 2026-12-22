@@ -343,6 +343,74 @@ class McpToolsParityIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void given_secondProvider_when_sendingThroughIt_then_emailUsesIt() throws Exception {
+        // GIVEN
+        consoleProvider("Default");
+        Object second = consoleProvider("Second").get("id");
+        Map<String, Object> template = transactionalTemplate("receipt", "<p>Receipt</p>");
+        ok("publish_template", Map.of("templateId", template.get("id")));
+
+        // WHEN
+        Object messageId =
+                ok(
+                                "send_transactional_email",
+                                Map.of(
+                                        "template",
+                                        "receipt",
+                                        "to",
+                                        Map.of("email", "ada@example.com"),
+                                        "idempotencyKey",
+                                        "receipt-1",
+                                        "providerId",
+                                        second))
+                        .get("id");
+
+        // THEN
+        assertThat(ok("get_email_status", Map.of("messageId", messageId)).get("providerId"))
+                .isEqualTo(second);
+    }
+
+    @Test
+    void given_template_when_previewContextIsSet_then_itIsSharedAndListsItsVariables()
+            throws Exception {
+        // GIVEN
+        Object templateId =
+                transactionalTemplate("receipt", "<p>Order {{data.order.id}}</p>").get("id");
+        Object contactId =
+                ok(
+                                "create_contact",
+                                Map.of(
+                                        "contact",
+                                        Map.of(
+                                                "email",
+                                                "ada@example.com",
+                                                "attributes",
+                                                Map.of("plan", "pro"))))
+                        .get("id");
+        Map<String, Object> data = Map.of("order", Map.of("id", "A-17"));
+
+        // WHEN
+        Map<String, Object> empty =
+                ok("get_template_preview_context", Map.of("templateId", templateId));
+        ok(
+                "set_template_preview_context",
+                Map.of("templateId", templateId, "contactId", contactId, "data", data));
+        Map<String, Object> saved =
+                ok("get_template_preview_context", Map.of("templateId", templateId));
+        Map<String, Object> variables =
+                ok("get_template_variables", Map.of("templateId", templateId));
+
+        // THEN
+        assertThat(empty.get("data")).isEqualTo(Map.of());
+        assertThat(saved.get("contactId")).isEqualTo(contactId);
+        assertThat(saved.get("data")).isEqualTo(data);
+        assertThat(variables.toString())
+                .contains("contact.attributes.plan")
+                .contains("data.order.id")
+                .doesNotContain("A-17");
+    }
+
+    @Test
     void given_activity_when_searchingAndReadingTheAuditLog_then_hitsAndEventsAreReturned()
             throws Exception {
         // GIVEN
@@ -369,6 +437,27 @@ class McpToolsParityIntegrationTest extends IntegrationTest {
                 .contains("template.published")
                 .contains("clientName=Test client")
                 .contains("owner@example.com");
+    }
+
+    private Map<String, Object> consoleProvider(String name) throws Exception {
+        return ok(
+                "create_provider",
+                Map.of(
+                        "provider",
+                        Map.of("name", name, "type", "CONSOLE", "fromEmail", "dev@example.com")));
+    }
+
+    private Map<String, Object> transactionalTemplate(String key, String html) throws Exception {
+        return ok(
+                "create_template",
+                Map.of(
+                        "template",
+                        Map.of(
+                                "key", key,
+                                "name", key,
+                                "category", "TRANSACTIONAL",
+                                "subject", "Your " + key,
+                                "html", html)));
     }
 
     private Map<String, Object> call(String tool, Map<String, Object> arguments) throws Exception {

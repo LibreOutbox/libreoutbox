@@ -140,7 +140,7 @@ public class ContactTools implements McpToolSet {
                             readOnlyHint = false,
                             destructiveHint = false,
                             idempotentHint = false,
-                            openWorldHint = false))
+                            openWorldHint = true))
     @PreAuthorize("@authz.can('contacts:write')")
     public ContactResponse createContact(
             @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
@@ -166,7 +166,7 @@ public class ContactTools implements McpToolSet {
                             readOnlyHint = false,
                             destructiveHint = false,
                             idempotentHint = true,
-                            openWorldHint = false))
+                            openWorldHint = true))
     @PreAuthorize("@authz.can('contacts:write')")
     public ContactResponse upsertContact(
             @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
@@ -204,7 +204,7 @@ public class ContactTools implements McpToolSet {
                             readOnlyHint = false,
                             destructiveHint = false,
                             idempotentHint = true,
-                            openWorldHint = false))
+                            openWorldHint = true))
     @PreAuthorize("@authz.can('contacts:write')")
     public ContactResponse updateContact(
             @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
@@ -328,7 +328,7 @@ public class ContactTools implements McpToolSet {
                             readOnlyHint = false,
                             destructiveHint = true,
                             idempotentHint = true,
-                            openWorldHint = false))
+                            openWorldHint = true))
     @PreAuthorize("@authz.can('contacts:write')")
     public SuppressionResponse suppressAddress(
             @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
