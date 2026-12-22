@@ -93,11 +93,17 @@ public class MessageTools implements McpToolSet {
             @McpToolParam(
                             description = "Optional ISO-8601 deadline for provider handoff",
                             required = false)
-                    Instant expiresAt) {
+                    Instant expiresAt,
+            @McpToolParam(
+                            description =
+                                    "Provider to send through (list_providers); omit for the"
+                                            + " workspace's default",
+                            required = false)
+                    UUID providerId) {
         return messages.send(
                 workspaceId,
                 new SendMessageRequest(
-                        template, to, data, idempotencyKey, null, tracking, expiresAt));
+                        template, to, data, idempotencyKey, providerId, tracking, expiresAt));
     }
 
     @McpTool(

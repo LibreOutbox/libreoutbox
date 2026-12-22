@@ -79,7 +79,8 @@ public final class McpGuides {
 
             MARKETING templates must use {{unsubscribeUrl}} (directly or in a partial). Saving
             reports problems with field, code, line, column and partial. Preview with
-            preview_template before sending; only published templates can be sent. A
+            preview_template before sending; get_template_preview_context has the sample data the
+            workspace previews with. Only published templates can be sent. A
             SERVICE_UNAVAILABLE error with retryable=true means the renderer is temporarily down:
             retry later with the same arguments.
             """;

@@ -13,14 +13,18 @@ import com.libreoutbox.mcp.engine.McpToolParams;
 import com.libreoutbox.mcp.engine.McpToolSet;
 import com.libreoutbox.templates.api.dto.CreateTemplateRequest;
 import com.libreoutbox.templates.api.dto.PreviewTemplateRequest;
+import com.libreoutbox.templates.api.dto.TemplatePreviewContextResponse;
 import com.libreoutbox.templates.api.dto.TemplatePreviewResponse;
 import com.libreoutbox.templates.api.dto.TemplateResponse;
 import com.libreoutbox.templates.api.dto.TemplateRevisionResponse;
 import com.libreoutbox.templates.api.dto.TemplateRevisionSummaryResponse;
 import com.libreoutbox.templates.api.dto.TemplateTestResponse;
+import com.libreoutbox.templates.api.dto.TemplateVariablesResponse;
 import com.libreoutbox.templates.api.dto.TestTemplateRequest;
+import com.libreoutbox.templates.api.dto.UpdateTemplatePreviewContextRequest;
 import com.libreoutbox.templates.api.dto.UpdateTemplateRequest;
 import com.libreoutbox.templates.model.TemplateCategory;
+import com.libreoutbox.templates.service.TemplatePreviewContextService;
 import com.libreoutbox.templates.service.TemplatePreviewService;
 import com.libreoutbox.templates.service.TemplateService;
 import jakarta.validation.Valid;
@@ -49,6 +53,7 @@ import org.springframework.validation.annotation.Validated;
 public class TemplateTools implements McpToolSet {
     private final TemplateService templates;
     private final TemplatePreviewService previews;
+    private final TemplatePreviewContextService contexts;
 
     @McpTool(
             name = "list_templates",
@@ -129,6 +134,81 @@ public class TemplateTools implements McpToolSet {
                     Map<String, Object> data) {
         return previews.preview(
                 workspaceId, templateId, new PreviewTemplateRequest(data, contact, contactId));
+    }
+
+    @McpTool(
+            name = "get_template_preview_context",
+            title = "Get template preview context",
+            description =
+                    "Get the contact and sample data the workspace's editors preview a template"
+                            + " with; empty when none was saved. preview_template does not use them"
+                            + " by itself: pass them to it.",
+            annotations =
+                    @McpTool.McpAnnotations(
+                            readOnlyHint = true,
+                            destructiveHint = false,
+                            idempotentHint = true,
+                            openWorldHint = false))
+    @PreAuthorize("@authz.can('templates:read')")
+    public TemplatePreviewContextResponse getTemplatePreviewContext(
+            @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
+            @McpToolParam(description = "Template id") @NotNull UUID templateId) {
+        return contexts.get(workspaceId, templateId);
+    }
+
+    @McpTool(
+            name = "set_template_preview_context",
+            title = "Set template preview context",
+            description =
+                    "Replace the contact and sample data the workspace's editors preview a template"
+                            + " with. Shared by the workspace and only used for previews. Whatever"
+                            + " is omitted is cleared, so read the current one first.",
+            annotations =
+                    @McpTool.McpAnnotations(
+                            readOnlyHint = false,
+                            destructiveHint = true,
+                            idempotentHint = true,
+                            openWorldHint = false))
+    @PreAuthorize("@authz.can('templates:write')")
+    public TemplatePreviewContextResponse setTemplatePreviewContext(
+            @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
+            @McpToolParam(description = "Template id") @NotNull UUID templateId,
+            @McpToolParam(
+                            description = "A contact to preview with; omit for the sample contact",
+                            required = false)
+                    UUID contactId,
+            @McpToolParam(description = "Sample {{data.*}} variables", required = false)
+                    @BoundedJson
+                    Map<String, Object> data) {
+        return contexts.put(
+                workspaceId, templateId, new UpdateTemplatePreviewContextRequest(contactId, data));
+    }
+
+    @McpTool(
+            name = "get_template_variables",
+            title = "Get template variables",
+            description =
+                    "Get the variable paths and types a template can use (never values): the"
+                            + " contact's fields and attributes, the saved sample data,"
+                            + " workspace.name and unsubscribeUrl. get_template shows the ones it"
+                            + " already reads.",
+            annotations =
+                    @McpTool.McpAnnotations(
+                            readOnlyHint = true,
+                            destructiveHint = false,
+                            idempotentHint = true,
+                            openWorldHint = false))
+    @PreAuthorize("@authz.can('templates:read')")
+    public TemplateVariablesResponse getTemplateVariables(
+            @McpToolParam(description = McpToolParams.WORKSPACE_ID) @NotNull UUID workspaceId,
+            @McpToolParam(description = "Template id") @NotNull UUID templateId,
+            @McpToolParam(
+                            description =
+                                    "Contact whose attributes to list; default: the preview"
+                                            + " context's contact",
+                            required = false)
+                    UUID contactId) {
+        return contexts.variables(workspaceId, templateId, contactId);
     }
 
     @McpTool(
