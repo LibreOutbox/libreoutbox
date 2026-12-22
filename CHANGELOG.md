@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.2.0...v2.3.0) (2026-12-22)
+
+
+### Features
+
+* **mcp:** add a tool that unsubscribes a contact and names the email ([#33](https://github.com/LibreOutbox/libreoutbox/issues/33)) ([d3cd3f1](https://github.com/LibreOutbox/libreoutbox/commit/d3cd3f1a80466035199b4bb5621a0f54302867d7))
+
 ## [2.2.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.1.0...v2.2.0) (2026-12-22)
 
 

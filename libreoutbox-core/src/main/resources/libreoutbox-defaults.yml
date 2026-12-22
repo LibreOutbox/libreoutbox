@@ -34,7 +34,7 @@ spring:
     mcp:
       server:
         name: libreoutbox
-        version: 2.2.0 # x-release-please-version
+        version: 2.3.0 # x-release-please-version
         protocol: STATELESS
         type: SYNC
         annotation-scanner:
