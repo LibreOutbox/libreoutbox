@@ -14,9 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The MCP tools that mirror the dashboard: templates with layouts and partials, sequences,
- * providers, webhook endpoints, search and the audit log, called through the MCP endpoint with an
- * OAuth token, as an assistant does.
+ * The MCP tools that mirror the dashboard: contacts, templates with layouts and partials,
+ * sequences, providers, webhook endpoints, search and the audit log, called through the MCP
+ * endpoint with an OAuth token, as an assistant does.
  */
 class McpToolsParityIntegrationTest extends IntegrationTest {
     private static final String[] SCOPES = {
@@ -31,7 +31,10 @@ class McpToolsParityIntegrationTest extends IntegrationTest {
         "webhooks:read",
         "webhooks:manage",
         "contacts:read",
+        "contacts:write",
+        "events:read",
         "audit:read",
+        "messages:read",
         "messages:send"
     };
 
@@ -281,6 +284,62 @@ class McpToolsParityIntegrationTest extends IntegrationTest {
         assertThat((List<?>) listed.get("items")).hasSize(1);
         assertThat(call("get_webhook_endpoint", Map.of("endpointId", id)).toString())
                 .contains("NOT_FOUND");
+    }
+
+    @Test
+    void given_sentEmail_when_contactUnsubscribed_then_emailAndEventNameEachOther()
+            throws Exception {
+        // GIVEN
+        ok(
+                "create_provider",
+                Map.of(
+                        "provider",
+                        Map.of(
+                                "name", "Dev",
+                                "type", "CONSOLE",
+                                "fromEmail", "dev@example.com")));
+        Map<String, Object> template =
+                ok(
+                        "create_template",
+                        Map.of(
+                                "template",
+                                Map.of(
+                                        "key", "receipt",
+                                        "name", "Receipt",
+                                        "category", "TRANSACTIONAL",
+                                        "subject", "Your receipt",
+                                        "html", "<p>Receipt</p>")));
+        ok("publish_template", Map.of("templateId", template.get("id")));
+        Object contactId =
+                ok(
+                                "create_contact",
+                                Map.of(
+                                        "contact",
+                                        Map.of("email", "ada@example.com", "subscribed", true)))
+                        .get("id");
+        Object messageId =
+                ok(
+                                "send_transactional_email",
+                                Map.of(
+                                        "template", "receipt",
+                                        "to", Map.of("contactId", contactId),
+                                        "idempotencyKey", "receipt-1"))
+                        .get("id");
+
+        // WHEN
+        Map<String, Object> contact =
+                ok("unsubscribe_contact", Map.of("contactId", contactId, "messageId", messageId));
+        Map<String, Object> repeated = ok("unsubscribe_contact", Map.of("contactId", contactId));
+
+        // THEN
+        assertThat(contact.get("subscribed")).isEqualTo(false);
+        assertThat(repeated.get("subscribed")).isEqualTo(false);
+        Map<String, Object> events = ok("list_events", Map.of("name", "contact.unsubscribed"));
+        assertThat((List<?>) events.get("items")).hasSize(1);
+        assertThat(first(events).get("data"))
+                .isEqualTo(Map.of("source", "MCP", "messageId", messageId));
+        assertThat(ok("get_email_lifecycle", Map.of("messageId", messageId)).toString())
+                .contains("UNSUBSCRIBED");
     }
 
     @Test

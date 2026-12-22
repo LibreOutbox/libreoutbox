@@ -25,7 +25,7 @@ public record ContactUnsubscribedEvent(
 
     /** Who withdrew a contact's marketing consent. */
     public enum Source {
-        /** A REST API call with an API key (a contact update). */
+        /** A REST API call with an API key. */
         API,
         /** An MCP tool call of an OAuth client acting for a user. */
         MCP,

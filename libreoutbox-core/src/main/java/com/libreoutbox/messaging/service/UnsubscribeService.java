@@ -23,9 +23,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Unsubscribes the recipient of a message identified by its unsubscribe token (the public {@code
- * /u/**} endpoints and RFC 8058 one-click requests). Only the sending workspace's name is revealed,
- * which the recipient already knows from the email.
+ * Unsubscribes contacts and records it on the message that prompted it: by a message's unsubscribe
+ * token (the public {@code /u/**} endpoints and RFC 8058 one-click requests), by contact (the REST
+ * API and MCP) or from provider feedback. The public endpoints reveal only the sending workspace's
+ * name, which the recipient already knows from the email.
  */
 @Service
 @RequiredArgsConstructor
@@ -63,7 +64,7 @@ public class UnsubscribeService {
     }
 
     /**
-     * Unsubscribes a contact through an app's own page or endpoint; repeated calls change nothing.
+     * Unsubscribes a contact on behalf of an app or assistant; repeated calls change nothing.
      *
      * @param messageId the email that prompted it (the {@code {message.id}} of a custom unsubscribe
      *     link), or {@code null} when unknown. It usually comes back through a public URL, so it
