@@ -24,7 +24,8 @@ public record ActivityItemResponse(
         @Schema(
                         description =
                                 "The message the entry relates to (message and message_event"
-                                        + " entries); link to GET /v1/messages/{id}/preview. Null"
+                                        + " entries, and contact.unsubscribed events with a known"
+                                        + " message); link to GET /v1/messages/{id}/preview. Null"
                                         + " for other entries")
                 @Nullable UUID messageId,
         @Schema(description = "Template key of the related message; null without one")

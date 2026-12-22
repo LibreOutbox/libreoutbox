@@ -5,6 +5,7 @@ package com.libreoutbox.messaging.service;
 
 import com.libreoutbox.common.directory.WorkspaceDirectory;
 import com.libreoutbox.common.directory.WorkspaceDirectory.WorkspaceInfo;
+import com.libreoutbox.common.error.ApiException;
 import com.libreoutbox.contacts.model.ContactUnsubscribedEvent.Source;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.messaging.entity.Message;
@@ -15,7 +16,9 @@ import com.libreoutbox.messaging.repository.MessageEventRepository;
 import com.libreoutbox.messaging.repository.MessageRepository;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +63,27 @@ public class UnsubscribeService {
     }
 
     /**
+     * Unsubscribes a contact through an app's own page or endpoint; repeated calls change nothing.
+     *
+     * @param messageId the email that prompted it (the {@code {message.id}} of a custom unsubscribe
+     *     link), or {@code null} when unknown. It usually comes back through a public URL, so it
+     *     only counts when that contact received the message, and never prevents the unsubscribe.
+     * @throws ApiException {@code NOT_FOUND} for an unknown contact
+     */
+    @Transactional
+    public void unsubscribe(
+            UUID workspaceId, UUID contactId, @Nullable UUID messageId, Source contactSource) {
+        Optional<Message> message =
+                Optional.ofNullable(messageId)
+                        .flatMap(id -> messages.findLockedByIdAndWorkspaceId(id, workspaceId))
+                        .filter(found -> contactId.equals(found.getContactId()));
+
+        contacts.unsubscribe(
+                workspaceId, contactId, contactSource, message.map(Message::getId).orElse(null));
+        message.ifPresent(found -> recordOnce(found, EventSource.LIBREOUTBOX));
+    }
+
+    /**
      * Unsubscribes the contact of a locked message (link, one-click or provider feedback); the
      * message event, {@code email.unsubscribed} and the campaign counter are recorded once per
      * message.
@@ -70,9 +94,17 @@ public class UnsubscribeService {
     public void unsubscribe(Message message, EventSource observedBy, Source contactSource) {
         if (message.getContactId() != null
                 && contacts.find(message.getWorkspaceId(), message.getContactId()).isPresent()) {
-            contacts.unsubscribe(message.getWorkspaceId(), message.getContactId(), contactSource);
+            contacts.unsubscribe(
+                    message.getWorkspaceId(),
+                    message.getContactId(),
+                    contactSource,
+                    message.getId());
         }
 
+        recordOnce(message, observedBy);
+    }
+
+    private void recordOnce(Message message, EventSource observedBy) {
         if (!events.existsByMessageIdAndType(message.getId(), MessageEventType.UNSUBSCRIBED)) {
             recorder.record(message, MessageEventType.UNSUBSCRIBED, clock.instant(), observedBy);
             systemEvents.record(EmailSystemEvents.UNSUBSCRIBED, message);

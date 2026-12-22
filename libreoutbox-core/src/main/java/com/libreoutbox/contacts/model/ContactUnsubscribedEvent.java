@@ -5,6 +5,7 @@ package com.libreoutbox.contacts.model;
 
 import com.libreoutbox.common.security.PrincipalType;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A contact unsubscribed from marketing email (or was unsubscribed by a complaint). Published
@@ -13,8 +14,15 @@ import java.util.UUID;
  *
  * @param source who withdrew the consent; recorded as {@code source} of the {@code
  *     contact.unsubscribed} event, so integrations can tell their own changes from others
+ * @param messageId the email that prompted it, or {@code null} when unknown
  */
-public record ContactUnsubscribedEvent(UUID workspaceId, UUID contactId, Source source) {
+public record ContactUnsubscribedEvent(
+        UUID workspaceId, UUID contactId, Source source, @Nullable UUID messageId) {
+    /** An unsubscribe that no known email prompted. */
+    public ContactUnsubscribedEvent(UUID workspaceId, UUID contactId, Source source) {
+        this(workspaceId, contactId, source, null);
+    }
+
     /** Who withdrew a contact's marketing consent. */
     public enum Source {
         /** A REST API call with an API key (a contact update). */

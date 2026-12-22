@@ -50,6 +50,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
 class ContactServiceTest {
+    private static final UUID MESSAGE = UUID.randomUUID();
     private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
     private static final UUID WORKSPACE = UUID.randomUUID();
 
@@ -147,9 +148,9 @@ class ContactServiceTest {
 
         // WHEN
         service.unsubscribe(
-                WORKSPACE, contact.getId(), ContactUnsubscribedEvent.Source.UNSUBSCRIBE);
+                WORKSPACE, contact.getId(), ContactUnsubscribedEvent.Source.UNSUBSCRIBE, MESSAGE);
         service.unsubscribe(
-                WORKSPACE, contact.getId(), ContactUnsubscribedEvent.Source.UNSUBSCRIBE);
+                WORKSPACE, contact.getId(), ContactUnsubscribedEvent.Source.UNSUBSCRIBE, MESSAGE);
 
         // THEN
         assertThat(contact.isSubscribed()).isFalse();
@@ -160,7 +161,8 @@ class ContactServiceTest {
                         new ContactUnsubscribedEvent(
                                 WORKSPACE,
                                 contact.getId(),
-                                ContactUnsubscribedEvent.Source.UNSUBSCRIBE));
+                                ContactUnsubscribedEvent.Source.UNSUBSCRIBE,
+                                MESSAGE));
     }
 
     @ParameterizedTest
@@ -215,7 +217,8 @@ class ContactServiceTest {
         // WHEN
         Throwable thrown =
                 catchThrowable(() ->
-                        service.unsubscribe(WORKSPACE, id, ContactUnsubscribedEvent.Source.API));
+                        service.unsubscribe(
+                                WORKSPACE, id, ContactUnsubscribedEvent.Source.API, null));
 
         // THEN
         assertThat(thrown)
