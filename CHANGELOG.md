@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.2.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.1.0...v2.2.0) (2026-12-22)
+
+
+### Features
+
+* **contacts:** add an unsubscribe endpoint that names the message ([#31](https://github.com/LibreOutbox/libreoutbox/issues/31)) ([2c24608](https://github.com/LibreOutbox/libreoutbox/commit/2c24608c0efcc5b18471b8b5e07a0116b3f247be))
+
+
+### Bug Fixes
+
+* **api:** accept request bodies without a Content-Length ([#30](https://github.com/LibreOutbox/libreoutbox/issues/30)) ([ebbd235](https://github.com/LibreOutbox/libreoutbox/commit/ebbd235f08db1285030feeb9a4fe5a8a278d6946))
+
 ## [2.1.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.0.1...v2.1.0) (2026-12-21)
 
 
