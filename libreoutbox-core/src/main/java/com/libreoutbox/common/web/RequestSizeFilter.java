@@ -13,8 +13,8 @@ import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Rejects request bodies larger than the configured limit before they are read. Requests without a
- * declared length (chunked) are rejected too, because the body size cannot be bounded up front.
+ * Rejects request bodies larger than the configured limit: before they are read when the request
+ * declares its length, otherwise (chunked) as soon as reading passes the limit.
  */
 public class RequestSizeFilter extends OncePerRequestFilter {
     private final long maxBytes;
@@ -30,14 +30,35 @@ public class RequestSizeFilter extends OncePerRequestFilter {
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         long length = request.getContentLengthLong();
-        boolean hasBody = length > 0 || request.getHeader("Transfer-Encoding") != null;
 
-        if (hasBody && (length < 0 || length > maxBytes)) {
+        if (length > maxBytes) {
             errors.write(request, response, ErrorCode.PAYLOAD_TOO_LARGE);
 
             return;
         }
 
-        chain.doFilter(request, response);
+        if (length >= 0) {
+            chain.doFilter(request, response);
+
+            return;
+        }
+
+        filterUnknownLength(request, response, chain);
+    }
+
+    /** Controllers answer an oversized body through the exception handler, filters through this. */
+    private void filterUnknownLength(
+            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        try {
+            chain.doFilter(new BoundedBodyRequest(request, maxBytes), response);
+        } catch (PayloadTooLargeException tooLarge) {
+            if (response.isCommitted()) {
+                throw tooLarge;
+            }
+
+            response.resetBuffer();
+            errors.write(request, response, ErrorCode.PAYLOAD_TOO_LARGE);
+        }
     }
 }

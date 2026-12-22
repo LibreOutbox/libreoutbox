@@ -5,6 +5,7 @@ package com.libreoutbox.common.error;
 
 import com.libreoutbox.common.api.dto.ErrorResponse;
 import com.libreoutbox.common.api.dto.FieldErrorResponse;
+import com.libreoutbox.common.web.PayloadTooLargeException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
@@ -102,7 +103,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ErrorResponse> handleUnreadable(
             HttpMessageNotReadableException exception, HttpServletRequest request) {
+        if (PayloadTooLargeException.causedBy(exception)) {
+            return respond(ErrorCode.PAYLOAD_TOO_LARGE, request);
+        }
+
         return badRequest("The request body is missing or is not valid JSON.", request);
+    }
+
+    @ExceptionHandler(PayloadTooLargeException.class)
+    ResponseEntity<ErrorResponse> handlePayloadTooLarge(
+            PayloadTooLargeException exception, HttpServletRequest request) {
+        return respond(ErrorCode.PAYLOAD_TOO_LARGE, request);
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
