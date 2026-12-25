@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.4.1](https://github.com/LibreOutbox/libreoutbox/compare/v2.4.0...v2.4.1) (2026-12-25)
+
+
+### Dependencies and build
+
+* **deps:** bump io.opentelemetry:opentelemetry-bom-alpha ([988f4e6](https://github.com/LibreOutbox/libreoutbox/commit/988f4e6f349ae4cad773c68326abf06dcbeebb44))
+* **deps:** bump io.opentelemetry:opentelemetry-bom-alpha from 1.69.0-alpha to 1.69.1-alpha ([#46](https://github.com/LibreOutbox/libreoutbox/issues/46)) ([988f4e6](https://github.com/LibreOutbox/libreoutbox/commit/988f4e6f349ae4cad773c68326abf06dcbeebb44))
+* **deps:** bump org.wiremock:wiremock-standalone from 3.13.2 to 3.13.3 ([#37](https://github.com/LibreOutbox/libreoutbox/issues/37)) ([110ecce](https://github.com/LibreOutbox/libreoutbox/commit/110ecce85de3392407fe036207b015aa1881329d))
+* **deps:** bump software.amazon.awssdk:bom from 2.60.4 to 2.61.0 ([#38](https://github.com/LibreOutbox/libreoutbox/issues/38)) ([184f4dc](https://github.com/LibreOutbox/libreoutbox/commit/184f4dc554349cece096ddd7a6f0308e4624cfe7))
+* **deps:** bump software.amazon.awssdk:bom from 2.61.0 to 2.61.3 ([#47](https://github.com/LibreOutbox/libreoutbox/issues/47)) ([fb95e32](https://github.com/LibreOutbox/libreoutbox/commit/fb95e324b93d71b556a44fa53e2f8882e36cca68))
+* **deps:** bump the spring group with 3 updates ([#44](https://github.com/LibreOutbox/libreoutbox/issues/44)) ([441a64e](https://github.com/LibreOutbox/libreoutbox/commit/441a64e66b23b57c474bbbc6e923e95a0831b4ab))
+
 ## [2.4.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.3.0...v2.4.0) (2026-12-22)
 
 
