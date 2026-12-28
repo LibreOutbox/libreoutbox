@@ -3,7 +3,7 @@
 #   docker compose up -d
 #
 # then open the dashboard on http://localhost:3000 and complete the first-run setup with the setup
-# code below (trial-setup-code). Emails go to Mailpit: add a provider in the dashboard with type SMTP,
+# code below (demo-setup-code). Emails go to Mailpit: add a provider in the dashboard with type SMTP,
 # host mailpit, port 1025 and security NONE (no user name or password), and read every sent email on
 # http://localhost:8025. The API listens on http://localhost:8080. Stop with `docker compose down`
 # (add -v to also delete the data).
@@ -81,7 +81,7 @@ services:
       # keys are random: openssl rand -base64 32.
       LIBREOUTBOX_ENCRYPTION_KEYS: trial:bGlicmVvdXRib3gtdHJpYWwtb25seS1kZW1vLWtleSE=
       # LOCAL TRIAL ONLY: the first-run setup code, so it need not be read from the logs.
-      LIBREOUTBOX_SETUP_CODE: trial-setup-code
+      LIBREOUTBOX_SETUP_CODE: demo-setup-code
       LIBREOUTBOX_PUBLIC_URL: http://localhost:8080
       # The dashboard: invitation links and the OAuth consent page (<dashboard>/oauth/consent).
       LIBREOUTBOX_DASHBOARD_URL: http://localhost:3000
