@@ -22,13 +22,16 @@ updates:
     commit-message:
       prefix: "build"
       include: scope
-  # The deployment example ships to users; the development and load test stacks do not.
+  # The deployment example ships to users; the development and load test stacks do not. It pins our own
+  # renderer and dashboard, which are exempt from the cooldown; the integration tests run against the
+  # renderer pinned here.
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule:
       interval: daily
     cooldown:
       default-days: 7
+      exclude: ["*libreoutbox-renderer", "*libreoutbox-web"]
     commit-message:
       prefix: "build"
       include: scope
@@ -38,18 +41,6 @@ updates:
       interval: daily
     cooldown:
       default-days: 7
-    commit-message:
-      prefix: "chore"
-      include: scope
-  # The renderer release the integration tests run against. Our own renderer is exempt from the
-  # cooldown, so each new release is tested here the next day.
-  - package-ecosystem: docker
-    directory: /.github/renderer
-    schedule:
-      interval: daily
-    cooldown:
-      default-days: 7
-      exclude: ["*libreoutbox-renderer"]
     commit-message:
       prefix: "chore"
       include: scope
