@@ -7,6 +7,7 @@ import com.libreoutbox.templates.model.RendererRenderRequest;
 import com.libreoutbox.templates.model.RendererRenderResponse;
 import com.libreoutbox.templates.model.RendererValidateRequest;
 import com.libreoutbox.templates.model.RendererValidation;
+import com.libreoutbox.templates.model.RendererVersion;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.service.annotation.GetExchange;
@@ -33,4 +34,8 @@ public interface RendererApi {
     /** Readiness of a replica; fails with an HTTP error when it is not ready. */
     @GetExchange("/health/ready")
     void ready(UriBuilderFactory replica);
+
+    /** The release a replica runs; fails with 404 when it does not expose it. */
+    @GetExchange("/v1/version")
+    RendererVersion version(UriBuilderFactory replica);
 }
