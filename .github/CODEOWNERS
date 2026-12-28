@@ -9,4 +9,3 @@
 /compose.yaml @libreoutbox/maintainers @libreoutbox-bot
 /deploy/compose.yaml @libreoutbox/maintainers @libreoutbox-bot
 /loadtest/compose.yaml @libreoutbox/maintainers @libreoutbox-bot
-/.github/renderer/Dockerfile @libreoutbox/maintainers @libreoutbox-bot

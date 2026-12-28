@@ -40,9 +40,12 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # Integration tests run the real template renderer (Testcontainers, image libreoutbox-renderer:local):
-      # the release pinned in .github/renderer/Dockerfile, which Dependabot updates.
+      # the release pinned in deploy/compose.yaml, which Dependabot updates.
       - name: Prepare the renderer image
-        run: docker build --pull -t libreoutbox-renderer:local .github/renderer
+        run: |
+          image="$(docker compose -f deploy/compose.yaml --env-file deploy/.env.example config --images renderer)"
+          docker pull "$image"
+          docker tag "$image" libreoutbox-renderer:local
       # The PostgreSQL integration run is the postgres job below, which runs in parallel.
       - name: Verify (format, static analysis, unit, H2 integration, architecture tests, coverage)
         run: ./gradlew check jacocoTestReport -x integrationTestPostgres --continue
@@ -78,9 +81,12 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       # Integration tests run the real template renderer (Testcontainers, image libreoutbox-renderer:local):
-      # the release pinned in .github/renderer/Dockerfile, which Dependabot updates.
+      # the release pinned in deploy/compose.yaml, which Dependabot updates.
       - name: Prepare the renderer image
-        run: docker build --pull -t libreoutbox-renderer:local .github/renderer
+        run: |
+          image="$(docker compose -f deploy/compose.yaml --env-file deploy/.env.example config --images renderer)"
+          docker pull "$image"
+          docker tag "$image" libreoutbox-renderer:local
       - name: Integration tests on PostgreSQL
         run: ./gradlew integrationTestPostgres --continue
       - name: Upload test and coverage reports

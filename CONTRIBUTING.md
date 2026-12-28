@@ -36,11 +36,13 @@ See the [README](README.md) for running the server, the renderer and the dashboa
 
 Integration tests run against H2 and against PostgreSQL, with the real template renderer and
 PostgreSQL in Testcontainers, so Docker must be running. They use the renderer image
-`libreoutbox-renderer:local`: build it from the release CI tests against, or from a renderer
-checkout to test renderer changes.
+`libreoutbox-renderer:local`: tag the release pinned in `deploy/compose.yaml`, which CI tests against,
+or build it from a renderer checkout to test renderer changes.
 
 ```sh
-docker build --pull -t libreoutbox-renderer:local .github/renderer
+image="$(docker compose -f deploy/compose.yaml --env-file deploy/.env.example config --images renderer)"
+docker pull "$image"
+docker tag "$image" libreoutbox-renderer:local
 ```
 
 ## Conventions
