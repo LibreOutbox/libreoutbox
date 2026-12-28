@@ -30,7 +30,7 @@ docker compose up -d
 ```
 
 Open the dashboard on <http://localhost:3000> and complete the first-run setup with the setup code
-`trial-setup-code`. To send email, add an SMTP provider with host `mailpit`, port `1025` and no
+`demo-setup-code`. To send email, add an SMTP provider with host `mailpit`, port `1025` and no
 transport security; every email lands in Mailpit on <http://localhost:8025>. The API listens on
 <http://localhost:8080>. `docker compose down -v` removes the stack and its data. The trial's secrets
 are published in the file: never use it in production (see `deploy/compose.yaml`).
