@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.5.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.4.1...v2.5.0) (2026-12-28)
+
+
+### Features
+
+* **system:** report running and latest component versions ([#51](https://github.com/LibreOutbox/libreoutbox/issues/51)) ([dfcff3f](https://github.com/LibreOutbox/libreoutbox/commit/dfcff3f4d65f6fa2cf37e7538a60fb75246cd1a4))
+
+
+### Dependencies and build
+
+* **deploy:** pin the renderer and dashboard images in the Compose file ([#52](https://github.com/LibreOutbox/libreoutbox/issues/52)) ([861c213](https://github.com/LibreOutbox/libreoutbox/commit/861c213d1671826270c95b1639df44c4e0c6d4d2))
+* **deps:** bump software.amazon.awssdk:bom from 2.61.3 to 2.61.4 ([#49](https://github.com/LibreOutbox/libreoutbox/issues/49)) ([097d114](https://github.com/LibreOutbox/libreoutbox/commit/097d1144749e9a21928ee2fde454a80471be2366))
+
 ## [2.4.1](https://github.com/LibreOutbox/libreoutbox/compare/v2.4.0...v2.4.1) (2026-12-28)
 
 
