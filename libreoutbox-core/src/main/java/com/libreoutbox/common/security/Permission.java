@@ -19,6 +19,7 @@ public enum Permission {
     MEMBERS_MANAGE("members:manage", true),
     API_KEYS_MANAGE("api-keys:manage", true),
     AUDIT_READ("audit:read", false),
+    SYSTEM_READ("system:read", true),
     PROVIDERS_READ("providers:read", false),
     PROVIDERS_MANAGE("providers:manage", false),
     WEBHOOKS_READ("webhooks:read", false),

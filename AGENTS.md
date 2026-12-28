@@ -34,6 +34,9 @@ performance, correctness, maintainability and test quality.
 - Treat templates, predicates, webhook URLs, SMTP hosts and imported data as untrusted input: validate
   sizes and shapes, render templates only through the sandboxed engine, and route outbound connections
   through the network destination policy (SSRF protection).
+- Component versions leave the server only through `GET /api/v1/system/versions` (`system:read`), which
+  `libreoutbox.versions.enabled=false` empties. Never add a version to public endpoints, headers,
+  emails or error responses. The update check sends no installation data.
 - Prefer secure defaults: deny by default, short-lived tokens, no self sign-up unless enabled, no
   verbose error details in responses.
 - Build every link LibreOutbox puts into emails or shows for provider set-up (body and
@@ -144,8 +147,8 @@ decision considers performance and scale, and documents the expected load when i
 - Parity: whatever a user can do in the dashboard or the REST API is possible through MCP within the
   same permissions, so every new user-facing feature ships with its MCP tools. Only these stay
   human-only: creating or revealing API keys, managing OAuth connections, members, invitations and
-  roles, workspace settings and deletion, and anything that returns a secret (provider and webhook
-  secrets may be set, never read).
+  roles, workspace settings and deletion, component versions, and anything that returns a secret
+  (provider and webhook secrets may be set, never read).
 - Every tool is publishable in the Claude and ChatGPT directories (`McpToolComplianceTest` enforces
   it): a unique snake_case name of at most 64 characters, a human-readable `title`, a description of
   what it does and when to use it, and all four annotations stated explicitly. Reads (`list_`, `get_`,

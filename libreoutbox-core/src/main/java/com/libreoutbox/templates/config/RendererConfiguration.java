@@ -10,6 +10,7 @@ import com.libreoutbox.templates.engine.RendererApiFactory;
 import com.libreoutbox.templates.engine.RendererClient;
 import com.libreoutbox.templates.engine.RendererEndpoints;
 import com.libreoutbox.templates.engine.RendererHealthIndicator;
+import com.libreoutbox.templates.service.RendererVersionService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.net.InetAddress;
@@ -22,12 +23,12 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The renderer service client: replicas, HTTP clients (one connection pool for validation and
- * rendering, a separate one for health checks), retries, batching and health.
+ * rendering, separate ones for health and version requests), retries, batching and health.
  */
 @Configuration(proxyBeanMethods = false)
 public class RendererConfiguration {
-    /** Health checks must answer quickly. */
-    private static final Duration HEALTH_TIMEOUT = Duration.ofSeconds(2);
+    /** Health and version requests must answer quickly. */
+    private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(2);
 
     @Bean
     RendererEndpoints rendererEndpoints(RendererProperties properties, Clock clock) {
@@ -77,13 +78,21 @@ public class RendererConfiguration {
     @Bean
     RendererHealthIndicator rendererHealthIndicator(
             RendererProperties properties, RendererEndpoints endpoints, Clock clock) {
-        RendererApi api =
-                RendererApiFactory.create(
-                        RendererApiFactory.httpClient(properties.connectTimeout()),
-                        HEALTH_TIMEOUT,
-                        properties.authorization(),
-                        ObservationRegistry.NOOP);
+        return new RendererHealthIndicator(
+                probeApi(properties), endpoints, clock, properties.healthCacheDuration());
+    }
 
-        return new RendererHealthIndicator(api, endpoints, clock, properties.healthCacheDuration());
+    @Bean
+    RendererVersionService rendererVersionService(
+            RendererProperties properties, RendererEndpoints endpoints, Clock clock) {
+        return new RendererVersionService(probeApi(properties), endpoints, clock);
+    }
+
+    private static RendererApi probeApi(RendererProperties properties) {
+        return RendererApiFactory.create(
+                RendererApiFactory.httpClient(properties.connectTimeout()),
+                PROBE_TIMEOUT,
+                properties.authorization(),
+                ObservationRegistry.NOOP);
     }
 }

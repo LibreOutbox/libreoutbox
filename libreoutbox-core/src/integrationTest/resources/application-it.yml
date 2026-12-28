@@ -45,6 +45,9 @@ libreoutbox:
       authorization-requests-per-minute: 100000
   mcp:
     requests-per-minute: 100000
+  # Tests never reach the published release list; fetching it is covered by unit tests.
+  versions:
+    update-check: false
 logging:
   level:
     root: warn

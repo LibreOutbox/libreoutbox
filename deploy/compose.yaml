@@ -47,6 +47,10 @@ services:
       # Docker DNS answers the service name with every replica; LibreOutbox spreads calls over them,
       # retries another replica and opens a circuit breaker per replica.
       LIBREOUTBOX_RENDERER_URL: http://renderer:8090
+      # Component versions and update notices for workspace owners and admins. LIBREOUTBOX_VERSIONS_ENABLED
+      # in .env turns them off in all three services.
+      LIBREOUTBOX_VERSIONS_ENABLED: ${LIBREOUTBOX_VERSIONS_ENABLED:-true}
+      LIBREOUTBOX_VERSIONS_UPDATE_CHECK: ${LIBREOUTBOX_VERSIONS_UPDATE_CHECK:-true}
       LIBREOUTBOX_RENDERER_TOKEN: ${LIBREOUTBOX_RENDERER_TOKEN:-}
     ports:
       - "127.0.0.1:8080:8080"
@@ -73,6 +77,7 @@ services:
       # Match the CPU limit so concurrent batches never oversubscribe the container.
       LIBREOUTBOX_RENDERER_MAX_CONCURRENCY: "2"
       LIBREOUTBOX_RENDERER_WARM_PROCESSES: "2"
+      LIBREOUTBOX_RENDERER_VERSION_ENABLED: ${LIBREOUTBOX_VERSIONS_ENABLED:-true}
       # Optional on this dedicated network; must equal the backend's token when set.
       LIBREOUTBOX_RENDERER_TOKEN: ${LIBREOUTBOX_RENDERER_TOKEN:-}
     read_only: true
@@ -89,6 +94,7 @@ services:
     restart: unless-stopped
     environment:
       LIBREOUTBOX_API_URL: ${LIBREOUTBOX_PUBLIC_URL}
+      LIBREOUTBOX_VERSIONS_ENABLED: ${LIBREOUTBOX_VERSIONS_ENABLED:-true}
     ports:
       - "127.0.0.1:3000:3000"
     read_only: true
