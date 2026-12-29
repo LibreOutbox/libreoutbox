@@ -93,7 +93,7 @@ services:
     stop_grace_period: 35s
 
   dashboard:
-    image: ${LIBREOUTBOX_WEB_IMAGE:-ghcr.io/libreoutbox/libreoutbox-web:1.4.1@sha256:c70aa0df97a6cc1f9ea502447bfae469c00460a465e500bb2e6cbcb95f05c267}
+    image: ${LIBREOUTBOX_WEB_IMAGE:-ghcr.io/libreoutbox/libreoutbox-web:1.6.0@sha256:4d32dee7625fdad32e3ad6dafae4cc70e02c4701b03a1267f53496a01378b03c}
     restart: unless-stopped
     environment:
       LIBREOUTBOX_API_URL: ${LIBREOUTBOX_PUBLIC_URL}
