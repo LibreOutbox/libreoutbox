@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.5.0...v2.6.0) (2026-12-29)
+
+
+### Features
+
+* **sequences:** add an optional condition to event triggers ([#54](https://github.com/LibreOutbox/libreoutbox/issues/54)) ([b530f60](https://github.com/LibreOutbox/libreoutbox/commit/b530f60c222ad6e06c84fe18853d8c8c5bfcbd72))
+
 ## [2.5.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.4.1...v2.5.0) (2026-12-28)
 
 
