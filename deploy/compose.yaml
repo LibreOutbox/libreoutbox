@@ -67,7 +67,7 @@ services:
   # Renders every template in sandboxed, single-use processes (libreoutbox-renderer). Stateless: scale
   # replicas with CPU; each needs about 1 CPU per 4,000 emails/s.
   renderer:
-    image: ${LIBREOUTBOX_RENDERER_IMAGE:-ghcr.io/libreoutbox/libreoutbox-renderer:1.0.4@sha256:7efde1bfd1d7d75725abc4808e6b05a72e769e0f4a72e8ff25e7c900eedafac0}
+    image: ${LIBREOUTBOX_RENDERER_IMAGE:-ghcr.io/libreoutbox/libreoutbox-renderer:1.1.0@sha256:50e3ee569de82dd01fa84b1a98d556fb996b261eee8be4b28b875f7e3efc4c17}
     restart: unless-stopped
     deploy:
       replicas: 2
