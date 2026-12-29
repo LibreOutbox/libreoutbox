@@ -109,7 +109,8 @@ class SequenceStepRunnerTest {
         when(definitions.definition(any(), any()))
                 .thenReturn(
                         new SequenceDefinition(
-                                new TriggerDefinition(TriggerType.MANUAL, null, null, null, null),
+                                new TriggerDefinition(
+                                        TriggerType.MANUAL, null, null, null, null, null),
                                 "step",
                                 null,
                                 null,

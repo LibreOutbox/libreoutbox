@@ -43,6 +43,7 @@ public class SequenceDefinitionValidator {
     static final int MAX_LAYOUT_CHARS = 65_536;
 
     private static final Set<String> PREDICATE_PREFIXES = Set.of("contact", "event", "run");
+    private static final Set<String> TRIGGER_PREDICATE_PREFIXES = Set.of("contact", "event");
     private static final Map<StepType, List<String>> REQUIRED = new EnumMap<>(StepType.class);
     private static final Map<StepType, List<String>> ALLOWED = new EnumMap<>(StepType.class);
 
@@ -126,6 +127,15 @@ public class SequenceDefinitionValidator {
                             "trigger.audienceId", "is not allowed for " + trigger.type()));
         }
 
+        if (event) {
+            checkCondition(
+                    "trigger.condition", trigger.condition(), TRIGGER_PREDICATE_PREFIXES, problems);
+        } else if (trigger.condition() != null) {
+            problems.add(
+                    new DefinitionProblem(
+                            "trigger.condition", "is not allowed for " + trigger.type()));
+        }
+
         if (schedule && trigger.cron() != null && trigger.timezone() != null) {
             String problem =
                     ScheduleCalculator.problem(trigger.cron(), trigger.timezone(), clock.instant());
@@ -207,7 +217,9 @@ public class SequenceDefinitionValidator {
         switch (step.type()) {
             case DELAY -> checkWait(path + ".duration", step.duration(), problems);
             case WAIT_FOR_EVENT -> checkWait(path + ".timeout", step.timeout(), problems);
-            case CONDITION -> checkCondition(path + ".condition", step.condition(), problems);
+            case CONDITION ->
+                    checkCondition(
+                            path + ".condition", step.condition(), PREDICATE_PREFIXES, problems);
             case WEBHOOK -> checkMethod(path + ".method", step.method(), problems);
             case UPDATE_CONTACT -> checkUpdate(path, step, problems);
             default -> {
@@ -227,7 +239,10 @@ public class SequenceDefinitionValidator {
     }
 
     private static void checkCondition(
-            String path, Map<String, Object> condition, List<DefinitionProblem> problems) {
+            String path,
+            Map<String, Object> condition,
+            Set<String> prefixes,
+            List<DefinitionProblem> problems) {
         if (condition == null) {
             return;
         }
@@ -238,7 +253,7 @@ public class SequenceDefinitionValidator {
             return;
         }
 
-        PredicateValidator.validate(condition, PREDICATE_PREFIXES)
+        PredicateValidator.validate(condition, prefixes)
                 .forEach(problem -> problems.add(new DefinitionProblem(path, problem)));
     }
 

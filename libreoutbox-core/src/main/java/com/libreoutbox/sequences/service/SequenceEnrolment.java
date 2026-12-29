@@ -3,6 +3,7 @@
 
 package com.libreoutbox.sequences.service;
 
+import com.libreoutbox.common.predicate.Predicates;
 import com.libreoutbox.common.validation.IsoDurationValidator.Durations;
 import com.libreoutbox.contacts.service.ContactService;
 import com.libreoutbox.events.model.EventRecorded;
@@ -51,7 +52,9 @@ public class SequenceEnrolment {
 
     /**
      * Enrols the contact in its own transaction (also when called after another transaction
-     * committed), if the sequence is active and the reentry policy permits it.
+     * committed), if the sequence is active, the event matches the trigger's condition and the
+     * reentry policy permits it. The condition is checked before the contact is locked, so events
+     * it filters out cost one contact lookup and never use up the contact's {@code ONCE} run.
      *
      * @return the new run, or empty when the contact was not enrolled
      */
@@ -72,6 +75,10 @@ public class SequenceEnrolment {
         }
 
         SequenceVersion version = publishedVersion(sequence.get());
+
+        if (trigger != null && !matchesCondition(version, contactId, trigger)) {
+            return Optional.empty();
+        }
 
         return enrolLocked(version, contactId, trigger, runData);
     }
@@ -127,6 +134,27 @@ public class SequenceEnrolment {
         engine.start(saved.getId(), version.getProcessDefinitionId(), saved.getExpiresAt());
 
         return Optional.of(saved);
+    }
+
+    /** Whether the event may start a run; an erased contact matches no condition. */
+    private boolean matchesCondition(
+            SequenceVersion version, UUID contactId, EventRecorded trigger) {
+        Map<String, Object> condition = version.getDefinition().trigger().condition();
+
+        if (condition == null) {
+            return true;
+        }
+
+        return contacts.find(version.getWorkspaceId(), contactId)
+                .map(contact ->
+                        Predicates.matches(
+                                condition,
+                                Map.of(
+                                        "contact",
+                                        contacts.variables(contact),
+                                        "event",
+                                        SequenceTriggers.snapshot(trigger))))
+                .orElse(false);
     }
 
     /** The published version of a sequence. */
