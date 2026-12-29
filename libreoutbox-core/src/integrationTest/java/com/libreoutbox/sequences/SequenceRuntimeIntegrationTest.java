@@ -97,6 +97,61 @@ class SequenceRuntimeIntegrationTest extends SequenceTestBase {
                         jsonPath("$.items[?(@.type == 'sequence_run')].title").value("onboarding"));
     }
 
+    @Test
+    void given_triggerCondition_when_events_then_onlyMatchingContactsStartAndFilteredMayEnterLater()
+            throws Exception {
+        // GIVEN
+        Api.Session owner = api.setup("owner@example.com");
+        Map<String, Object> trigger =
+                Map.of(
+                        "type",
+                        "EVENT",
+                        "event",
+                        "order.placed",
+                        "condition",
+                        Map.of(
+                                "all",
+                                List.of(
+                                        Map.of(
+                                                "path", "contact.subscribed",
+                                                "op", "eq",
+                                                "value", true),
+                                        Map.of(
+                                                "path", "event.data.orderId",
+                                                "op", "eq",
+                                                "value", "A-7"))));
+        UUID sequenceId =
+                activeSequence(
+                        owner,
+                        "consented",
+                        definition(
+                                trigger,
+                                "ONCE",
+                                steps("end", Map.of("type", "EXIT", "reason", "done"))));
+        UUID ada = contact(owner, "ada@example.com", Map.of());
+        subscribe(owner, ada, false);
+        track(owner, "order.placed", ada, null);
+        runDue();
+        assertThat(runs(owner, sequenceId)).isEmpty();
+        subscribe(owner, ada, true);
+
+        // WHEN
+        track(owner, "order.placed", ada, null);
+        runDue();
+
+        // THEN
+        assertThat(onlyRun(owner, sequenceId).get("exitReason")).isEqualTo("done");
+        mvc.perform(owner.get("/api/v1/sequences/{id}", sequenceId))
+                .andExpect(jsonPath("$.definition.trigger.condition.all", hasSize(2)));
+    }
+
+    private void subscribe(Api.Session owner, UUID contactId, boolean subscribed) throws Exception {
+        mvc.perform(
+                        owner.patch("/api/v1/contacts/{id}", contactId)
+                                .content(Bodies.json("subscribed", subscribed)))
+                .andExpect(status().isOk());
+    }
+
     @ParameterizedTest
     @CsvSource({"order-7, true, RECEIVED", "order-8, false, TIMED_OUT"})
     void given_waitWithCorrelation_when_eventOrTimeout_then_matchingBranch(

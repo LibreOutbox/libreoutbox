@@ -28,6 +28,9 @@ class SequenceDefinitionValidatorTest {
                     Validation.buildDefaultValidatorFactory().getValidator(),
                     Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZoneOffset.UTC));
 
+    private static final Map<String, Object> SUBSCRIBED =
+            Map.of("path", "contact.subscribed", "op", "eq", "value", true);
+
     private static Map<String, Object> step(Object... keysAndValues) {
         Map<String, Object> step = new LinkedHashMap<>();
 
@@ -51,8 +54,30 @@ class SequenceDefinitionValidatorTest {
         return Map.of("type", "EVENT", "event", "user.signed_up");
     }
 
+    private static Map<String, Object> eventWhere(Map<String, Object> condition) {
+        return Map.of("type", "EVENT", "event", "user.signed_up", "condition", condition);
+    }
+
     private List<DefinitionProblem> validate(Map<String, Object> definition) {
         return validator.validate(Json.convert(definition, SequenceDefinition.class));
+    }
+
+    @Test
+    void given_eventTriggerWithCondition_when_validate_then_valid() {
+        // GIVEN
+        Map<String, Object> condition =
+                Map.of(
+                        "all",
+                        List.of(
+                                SUBSCRIBED,
+                                Map.of("path", "event.data.plan", "op", "eq", "value", "pro")));
+
+        // WHEN
+        List<DefinitionProblem> problems =
+                validate(definition(eventWhere(condition), "a", step("type", "EXIT")));
+
+        // THEN
+        assertThat(problems).isEmpty();
     }
 
     @Test
@@ -225,6 +250,50 @@ class SequenceDefinitionValidatorTest {
                         definition(Map.of("type", "EVENT"), "a", exit),
                         "trigger.event",
                         "is required for EVENT"),
+                Arguments.of(
+                        definition(eventWhere(Map.of()), "a", exit),
+                        "trigger.condition",
+                        "non-empty predicate"),
+                Arguments.of(
+                        definition(
+                                eventWhere(Map.of("path", "run.data.x", "op", "exists")),
+                                "a",
+                                exit),
+                        "trigger.condition",
+                        "may only read contact, event"),
+                Arguments.of(
+                        definition(
+                                eventWhere(
+                                        Map.of(
+                                                "path",
+                                                "contact.email",
+                                                "op",
+                                                "like",
+                                                "value",
+                                                "x")),
+                                "a",
+                                exit),
+                        "trigger.condition",
+                        "op"),
+                Arguments.of(
+                        definition(Map.of("type", "MANUAL", "condition", SUBSCRIBED), "a", exit),
+                        "trigger.condition",
+                        "is not allowed for MANUAL"),
+                Arguments.of(
+                        definition(
+                                Map.of(
+                                        "type",
+                                        "SCHEDULE",
+                                        "cron",
+                                        "0 0 9 * * *",
+                                        "timezone",
+                                        "UTC",
+                                        "condition",
+                                        SUBSCRIBED),
+                                "a",
+                                exit),
+                        "trigger.condition",
+                        "is not allowed for SCHEDULE"),
                 Arguments.of(
                         definition(Map.of("type", "MANUAL", "event", "x"), "a", exit),
                         "trigger.event",

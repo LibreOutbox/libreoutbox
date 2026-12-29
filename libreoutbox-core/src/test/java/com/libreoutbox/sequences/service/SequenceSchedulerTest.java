@@ -124,7 +124,7 @@ class SequenceSchedulerTest {
         sequence.setDraft(
                 new SequenceDefinition(
                         new TriggerDefinition(
-                                TriggerType.SCHEDULE, null, "0 0 9 * * MON", "UTC", null),
+                                TriggerType.SCHEDULE, null, "0 0 9 * * MON", "UTC", null, null),
                         "start",
                         null,
                         null,

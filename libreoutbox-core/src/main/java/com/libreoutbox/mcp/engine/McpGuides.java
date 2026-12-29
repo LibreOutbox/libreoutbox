@@ -25,7 +25,8 @@ public final class McpGuides {
             A value can reference another path: {"path": "..."}. {} matches every contact.
 
             Paths: contact.email, contact.subscribed, contact.attributes.<key>. Sequence conditions
-            can also read event.name, event.data.<key> and run.data.<key>.
+            can also read event.name, event.data.<key> and run.data.<key>; conditions of EVENT
+            triggers can read contact.* and event.*, but not run.*.
 
             Unsubscribed and suppressed contacts never receive marketing email, whatever the
             predicate says; estimate_audience shows how many are excluded.
@@ -115,7 +116,11 @@ public final class McpGuides {
               {"type": "MANUAL"} (start_sequence), or {"type": "SCHEDULE", "cron":
               "0 0 9 * * MON", "timezone": "Europe/Berlin", "audienceId": "..."} (six cron
               fields: second minute hour day month weekday; without audienceId every eligible
-              contact).
+              contact). An EVENT trigger takes an optional "condition" (a predicate, see
+              libreoutbox://guides/predicates, over contact.* and event.*): the event starts a
+              run only when it matches, and a filtered event does not count for reentry. It is
+              checked once, not again during the run. For a sequence that sends only marketing
+              email, use {"path": "contact.subscribed", "op": "eq", "value": true}.
             - reentry: ONCE (default), AFTER_COMPLETION or CONCURRENT.
             - steps: at most 100, keyed by lowercase keys ([a-z0-9][a-z0-9_-]*). Each step has a
               type and the fields of its type; branch fields name the next step's key, and a
