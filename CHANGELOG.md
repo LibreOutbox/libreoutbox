@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.7.1](https://github.com/LibreOutbox/libreoutbox/compare/v2.7.0...v2.7.1) (2027-01-01)
+
+
+### Dependencies and build
+
+* **deps:** bump libreoutbox/libreoutbox-web from 1.6.0 to 1.7.0 in /deploy ([#64](https://github.com/LibreOutbox/libreoutbox/issues/64)) ([43e0b19](https://github.com/LibreOutbox/libreoutbox/commit/43e0b192a52667b0fc3daad62fa48d159df95074))
+* **deps:** bump libreoutbox/libreoutbox-web in /deploy ([43e0b19](https://github.com/LibreOutbox/libreoutbox/commit/43e0b192a52667b0fc3daad62fa48d159df95074))
+
 ## [2.7.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.6.0...v2.7.0) (2027-01-01)
 
 
