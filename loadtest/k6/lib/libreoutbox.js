@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The LibreOutbox Authors
 //
 // Shared k6 helpers: idempotent bootstrap of a load-test workspace through the public API (first-run
-// setup or sign-in, an API key, SMTP and Brevo providers, partials and published templates), and
+// setup or sign-in, an API key, SMTP, Brevo and Resend providers, partials and published templates), and
 // small request helpers. Everything goes through the API; nothing touches the database.
 
 import http from "k6/http";
@@ -129,8 +129,9 @@ function ensurePublishedTemplate(api, template) {
 }
 
 /**
- * Prepares the workspace and returns {apiKey, workspaceId, smtpProviderId, brevoProviderId}.
- * The provider used for sends is the workspace default: PROVIDER=smtp (default) or brevo.
+ * Prepares the workspace and returns {apiKey, workspaceId, smtpProviderId, brevoProviderId,
+ * resendProviderId}. The provider used for sends is the workspace default: PROVIDER=smtp (default),
+ * brevo or resend. The Resend provider keeps its default rate; RESEND_MODE=SINGLE (default) or BATCH.
  */
 export function bootstrap() {
   const workspaceId = signIn();
@@ -156,8 +157,17 @@ export function bootstrap() {
     maxSendsPerSecond: 100000,
     settings: { apiKey: "xkeysib-loadtest" },
   });
+  const resendMode = (__ENV.RESEND_MODE || "SINGLE").toUpperCase();
+  const resendProviderId = ensureProvider(api, {
+    name: `loadtest-resend-${resendMode.toLowerCase()}`,
+    type: "RESEND",
+    fromEmail: "sender@loadtest.example",
+    fromName: "Load test",
+    settings: { apiKey: "re_loadtest", sendingMode: resendMode },
+  });
   const provider = (__ENV.PROVIDER || "smtp").toLowerCase();
-  const defaultId = provider === "brevo" ? brevoProviderId : smtpProviderId;
+  const defaultId =
+    { brevo: brevoProviderId, resend: resendProviderId }[provider] || smtpProviderId;
   json(api.post(`/api/v1/providers/${defaultId}/default`, {}), 200, "default provider");
 
   ensurePartial(api, "footer", FOOTER);
@@ -171,6 +181,7 @@ export function bootstrap() {
     workspaceId,
     smtpProviderId,
     brevoProviderId,
+    resendProviderId,
     defaultProviderId: defaultId,
     marketingTemplateId,
   };

@@ -10,8 +10,8 @@ import java.util.UUID;
  *
  * @param id the provider
  * @param type the provider type
- * @param maxSendsPerSecond the provider's own send rate limit, or {@code null} for the server
- *     default
+ * @param maxSendsPerSecond the provider's own send rate limit or its type's default, or {@code
+ *     null} for the server default
  * @param trackingSource who tracks opens and clicks: {@link TrackingSource#PROVIDER} only when the
  *     provider is configured so and its type reports opens and clicks
  */

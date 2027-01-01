@@ -35,12 +35,13 @@ x-backend: &backend
     LIBREOUTBOX_SETUP_CODE: loadtest-setup-code-0001
     LIBREOUTBOX_PUBLIC_URL: http://api:8080
     LIBREOUTBOX_IDENTITY_SECURE_COOKIES: "false"
-    # The SMTP sink and the Brevo stand-in are services on this network.
+    # The SMTP sink and the Brevo and Resend stand-ins are services on this network.
     LIBREOUTBOX_NETWORK_ALLOW_PRIVATE_NETWORKS: "true"
     LIBREOUTBOX_RENDERER_URL: http://renderer:8090
     LIBREOUTBOX_RENDERER_BATCH_SIZE: ${RENDER_BATCH_SIZE:-500}
     LIBREOUTBOX_PROVIDERS_BREVO_BASE_URL: http://fake-brevo:8080/v3
     LIBREOUTBOX_PROVIDERS_BREVO_CONCURRENCY: ${BREVO_CONCURRENCY:-8}
+    LIBREOUTBOX_PROVIDERS_RESEND_BASE_URL: http://fake-resend:8080
     LIBREOUTBOX_PROVIDERS_SMTP_MAX_CONNECTIONS_PER_PROVIDER: ${SMTP_SESSIONS:-4}
     LIBREOUTBOX_DELIVERY_BATCH_SIZE: ${DELIVERY_BATCH_SIZE:-200}
     LIBREOUTBOX_DELIVERY_CONCURRENCY: ${DELIVERY_CONCURRENCY:-8}
@@ -96,6 +97,21 @@ services:
     command: ["java", "-Xmx96m", "-XX:+UseSerialGC", "FakeBrevo.java"]
     environment:
       LATENCY_MS: ${BREVO_LATENCY_MS:-20}
+    volumes:
+      - ./sinks:/sinks:ro
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+
+  # Stand-in for Resend's API (POST /emails and /emails/batch) with its request limit per second.
+  fake-resend:
+    image: eclipse-temurin:25-jdk
+    working_dir: /sinks
+    command: ["java", "-Xmx96m", "-XX:+UseSerialGC", "FakeResend.java"]
+    environment:
+      LATENCY_MS: ${RESEND_LATENCY_MS:-100}
+      REQUESTS_PER_SECOND: ${RESEND_REQUESTS_PER_SECOND:-10}
     volumes:
       - ./sinks:/sinks:ro
     deploy:

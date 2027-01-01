@@ -27,7 +27,9 @@ public record ProviderResponse(
         @Schema(description = "Non-secret provider settings") Map<String, Object> settings,
         @Schema(description = "Names of the secret settings that are stored")
                 List<String> configuredSecrets,
-        @Schema(description = "Send rate limit; null when the server default applies")
+        @Schema(
+                        description =
+                                "Send rate limit; null when the default of its type or server applies")
                 @Nullable Integer maxSendsPerSecond,
         @Schema(description = "Provider feedback (webhooks)") ProviderFeedbackResponse feedback,
         @Schema(description = "Who tracks opens and clicks of emails sent through this provider")

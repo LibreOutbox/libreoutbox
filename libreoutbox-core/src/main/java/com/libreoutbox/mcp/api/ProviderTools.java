@@ -33,10 +33,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * MCP tools for email providers (SMTP, Brevo, ...), the accounts LibreOutbox sends through. Secrets
- * (passwords, API keys) can be set but are never returned: results name the configured secrets
- * only, and the feedback webhook URL, which carries a token, is never returned (issuing one is left
- * to the dashboard).
+ * MCP tools for email providers (SMTP, Brevo, Resend, ...), the accounts LibreOutbox sends through.
+ * Secrets (passwords, API keys) can be set but are never returned: results name the configured
+ * secrets only, and the feedback webhook URL, which carries a token, is never returned (issuing one
+ * is left to the dashboard).
  */
 @Component
 @Validated
