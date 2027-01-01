@@ -28,6 +28,13 @@ import org.springframework.data.domain.Persistable;
 @Table(name = "delivery_lanes")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class DeliveryLane implements Persistable<UUID> {
+    /**
+     * A lane at its rate limit collects a fifth of a second of sends before it is claimed again.
+     * Without this, every claim takes the few tokens refilled since the last one, and providers
+     * that send batches get many small requests instead of a few full ones.
+     */
+    private static final int MAX_CLAIMS_PER_SECOND = 5;
+
     @Id
     @Column(name = "provider_id")
     private UUID providerId;
@@ -62,25 +69,30 @@ public class DeliveryLane implements Persistable<UUID> {
     }
 
     /**
-     * Refills the bucket (capacity: one second of sends) and returns the whole tokens available.
+     * Refills the bucket (capacity: one second of sends) and returns the whole tokens available, or
+     * 0 while there are too few for a claim.
      */
     public int refill(Instant now) {
         double elapsed = Math.max(0, Duration.between(refilledAt, now).toNanos() / 1e9);
         tokens = Math.min(ratePerSecond, tokens + elapsed * ratePerSecond);
         refilledAt = now;
 
-        return (int) Math.floor(tokens);
+        return tokens < minimumClaim() ? 0 : (int) Math.floor(tokens);
     }
 
     public void consume(int sends) {
         tokens -= sends;
     }
 
-    /** When the bucket holds a whole token again. */
-    public Instant nextToken(Instant now) {
-        double missing = Math.max(0, 1 - tokens);
+    /** When the bucket holds enough tokens for a claim. */
+    public Instant nextClaim(Instant now) {
+        double missing = Math.max(0, minimumClaim() - tokens);
 
         return now.plusNanos((long) Math.ceil(missing / ratePerSecond * 1e9));
+    }
+
+    private int minimumClaim() {
+        return Math.max(1, ratePerSecond / MAX_CLAIMS_PER_SECOND);
     }
 
     /** The lane has due work at {@code at} (no earlier than {@code now}, for round robin). */
