@@ -108,7 +108,7 @@ public class UpdateEmailLinksRequest {
             example = "https://links.example.com/provider-feedback/{token}",
             description =
                     "Provider delivery feedback webhook URL with {token}, shown when a webhook"
-                            + " provider (Brevo) is set up or its URL rotated")
+                            + " provider (such as Brevo or Resend) is set up or its URL rotated")
     public @Size(max = 500) @Nullable String getProviderFeedbackUrl() {
         return sent.get(EmailLink.PROVIDER_FEEDBACK);
     }

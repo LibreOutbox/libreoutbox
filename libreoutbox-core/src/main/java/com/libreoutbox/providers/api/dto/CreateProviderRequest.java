@@ -38,7 +38,9 @@ public record CreateProviderRequest(
                         example = "{\"apiKey\": \"xkeysib-...\"}")
                 @Size(max = 50)
                 Map<String, Object> settings,
-        @Schema(description = "Send rate limit of this provider; null uses the server default")
+        @Schema(
+                        description =
+                                "Send rate limit of this provider; null uses the default of its type or server")
                 @Min(1)
                 @Max(100000)
                 Integer maxSendsPerSecond,
@@ -51,7 +53,7 @@ public record CreateProviderRequest(
                                         + " tracking must be enabled in the provider account. With"
                                         + " LIBREOUTBOX, opens and clicks the provider reports are"
                                         + " ignored. SES applies both switches automatically."
-                                        + " Brevo requires account-level configuration.")
+                                        + " Brevo and Resend require account-level configuration.")
                 TrackingSource trackingSource) {
 
     /** Hides secret settings. */

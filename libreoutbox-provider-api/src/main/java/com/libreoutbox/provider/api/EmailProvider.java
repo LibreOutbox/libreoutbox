@@ -4,7 +4,9 @@
 package com.libreoutbox.provider.api;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /**
  * An email provider: submits outbound emails through one kind of connection (SMTP, an HTTP API) and
@@ -33,6 +35,15 @@ public interface EmailProvider {
      * provider supports it.
      */
     List<SendResult> send(EmailConnection connection, List<OutboundEmail> emails);
+
+    /**
+     * The send rate of connections without their own limit, when the service allows less than the
+     * server's default rate; empty to use the server's default. It may depend on the connection's
+     * non-secret settings. It is read for every queued message, so it must be cheap.
+     */
+    default OptionalInt defaultSendsPerSecond(Map<String, Object> settings) {
+        return OptionalInt.empty();
+    }
 
     /** Turns the provider's webhook calls into normalized events, when the provider has them. */
     default Optional<FeedbackHandler> feedback() {

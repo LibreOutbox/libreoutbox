@@ -55,6 +55,7 @@ class ArchitectureTest {
                         .resideInAnyPackage(
                                 ROOT + ".provider.smtp..",
                                 ROOT + ".provider.brevo..",
+                                ROOT + ".provider.resend..",
                                 ROOT + ".provider.console..",
                                 ROOT + ".provider.testkit..")
                         .because(

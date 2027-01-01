@@ -132,7 +132,7 @@ public class DeliveryClaims {
         }
 
         Instant due = next.isBefore(now) ? now : next;
-        Instant token = lane.nextToken(now);
-        lane.scheduleAt(due.isBefore(token) ? token : due);
+        Instant claimable = lane.nextClaim(now);
+        lane.scheduleAt(due.isBefore(claimable) ? claimable : due);
     }
 }

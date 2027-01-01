@@ -29,6 +29,7 @@ public abstract class IntegrationTest {
     static void database(DynamicPropertyRegistry registry) {
         TestDatabase.register(registry);
         registry.add("libreoutbox.providers.brevo.base-url", BrevoStub::baseUrl);
+        registry.add("libreoutbox.providers.resend.base-url", ResendStub::baseUrl);
         // Referenced by application-it.yml, so a test class can still set libreoutbox.renderer.url.
         registry.add("libreoutbox.test.renderer-url", TestRenderer::url);
     }

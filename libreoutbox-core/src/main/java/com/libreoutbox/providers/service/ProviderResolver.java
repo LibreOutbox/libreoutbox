@@ -18,6 +18,7 @@ import com.libreoutbox.providers.policy.AllowedProviderTypes;
 import com.libreoutbox.providers.provider.EmailProviders;
 import com.libreoutbox.providers.repository.ProviderRepository;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -81,8 +82,23 @@ public class ProviderResolver {
                         new ProviderRoute(
                                 candidate.getId(),
                                 candidate.getType(),
-                                candidate.getMaxSendsPerSecond(),
+                                maxSendsPerSecond(candidate),
                                 trackingSource(candidate)));
+    }
+
+    /** The provider's own limit, else what its type suggests for its settings, else null. */
+    private Integer maxSendsPerSecond(Provider provider) {
+        if (provider.getMaxSendsPerSecond() != null) {
+            return provider.getMaxSendsPerSecond();
+        }
+
+        OptionalInt suggested =
+                providerTypes
+                        .find(provider.getType())
+                        .map(type -> type.defaultSendsPerSecond(provider.getSettings()))
+                        .orElse(OptionalInt.empty());
+
+        return suggested.isPresent() ? suggested.getAsInt() : null;
     }
 
     /**

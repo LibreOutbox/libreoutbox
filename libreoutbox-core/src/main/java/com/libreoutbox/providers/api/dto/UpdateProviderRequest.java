@@ -35,7 +35,7 @@ public record UpdateProviderRequest(
                                         + " omitted secrets are kept, an empty string clears one")
                 @Size(max = 50)
                 Map<String, Object> settings,
-        @Schema(description = "Send rate limit; 0 returns to the server default")
+        @Schema(description = "Send rate limit; 0 returns to the default of its type or server")
                 @Min(0)
                 @Max(100000)
                 Integer maxSendsPerSecond,

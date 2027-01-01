@@ -5,7 +5,7 @@
 // own idempotency key (a small share is retried with the same key and body to exercise idempotent
 // replays). Recipients cycle through RECIPIENTS addresses, so contacts are created on first use.
 //
-//   RATE=1000 DURATION=60s RECIPIENTS=20000 PROVIDER=smtp|brevo
+//   RATE=1000 DURATION=60s RECIPIENTS=20000 PROVIDER=smtp|brevo|resend
 
 import { bootstrap, client, expectStatus, orderData } from "./lib/libreoutbox.js";
 

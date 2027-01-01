@@ -19,6 +19,7 @@ dependencies {
         api project(':libreoutbox-provider-console')
         api project(':libreoutbox-provider-aws-ses')
         api project(':libreoutbox-provider-brevo')
+        api project(':libreoutbox-provider-resend')
         api project(':libreoutbox-core')
     }
 }

@@ -1,0 +1,12 @@
+plugins {
+    id 'libreoutbox.provider-conventions'
+}
+
+description = 'LibreOutbox Resend provider: Resend email API and signed webhook feedback.'
+
+dependencies {
+    implementation 'org.springframework:spring-web'
+    implementation 'tools.jackson.core:jackson-databind'
+
+    testImplementation libs.wiremock
+}
