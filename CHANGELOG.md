@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.7.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.6.0...v2.7.0) (2027-01-01)
+
+
+### Features
+
+* **providers:** add the Resend provider ([#63](https://github.com/LibreOutbox/libreoutbox/issues/63)) ([a104f0b](https://github.com/LibreOutbox/libreoutbox/commit/a104f0b905d36fc5f35ae2bc638dd5e412875839))
+
+
+### Dependencies and build
+
+* **deps:** bump libreoutbox/libreoutbox-renderer from 1.0.4 to 1.1.0 in /deploy ([#56](https://github.com/LibreOutbox/libreoutbox/issues/56)) ([00caa92](https://github.com/LibreOutbox/libreoutbox/commit/00caa92205c626e33ed8dd3fd12082c1f6b4c775))
+* **deps:** bump libreoutbox/libreoutbox-renderer in /deploy ([00caa92](https://github.com/LibreOutbox/libreoutbox/commit/00caa92205c626e33ed8dd3fd12082c1f6b4c775))
+* **deps:** bump libreoutbox/libreoutbox-web from 1.4.1 to 1.6.0 in /deploy ([#57](https://github.com/LibreOutbox/libreoutbox/issues/57)) ([fd2e0b6](https://github.com/LibreOutbox/libreoutbox/commit/fd2e0b644309dfea6823a6329eb2d295db608906))
+* **deps:** bump libreoutbox/libreoutbox-web in /deploy ([fd2e0b6](https://github.com/LibreOutbox/libreoutbox/commit/fd2e0b644309dfea6823a6329eb2d295db608906))
+* **deps:** bump org.springdoc:springdoc-openapi-starter-webmvc-ui ([31a3c1c](https://github.com/LibreOutbox/libreoutbox/commit/31a3c1c3987d8d25f926bcf6838b3e368d160f51))
+* **deps:** bump org.springdoc:springdoc-openapi-starter-webmvc-ui from 3.3.0 to 3.3.1 ([#60](https://github.com/LibreOutbox/libreoutbox/issues/60)) ([31a3c1c](https://github.com/LibreOutbox/libreoutbox/commit/31a3c1c3987d8d25f926bcf6838b3e368d160f51))
+* **deps:** bump software.amazon.awssdk:bom from 2.61.4 to 2.61.5 ([#58](https://github.com/LibreOutbox/libreoutbox/issues/58)) ([081c7b0](https://github.com/LibreOutbox/libreoutbox/commit/081c7b0286c33315c7ea40312fa5cc64d0b08831))
+* **deps:** bump software.amazon.awssdk:bom from 2.61.5 to 2.61.6 ([#61](https://github.com/LibreOutbox/libreoutbox/issues/61)) ([336c32c](https://github.com/LibreOutbox/libreoutbox/commit/336c32c7d465673b12cdfaa8596511dcc0c575bc))
+* **deps:** bump software.amazon.awssdk:bom from 2.61.6 to 2.61.7 ([#62](https://github.com/LibreOutbox/libreoutbox/issues/62)) ([8b4036a](https://github.com/LibreOutbox/libreoutbox/commit/8b4036a6e340471611b0e213194538838903abbd))
+
 ## [2.6.0](https://github.com/LibreOutbox/libreoutbox/compare/v2.5.0...v2.6.0) (2026-12-29)
 
 
